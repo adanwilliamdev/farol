@@ -66,6 +66,14 @@ public class MonitorScheduler {
 
     @PreDestroy
     void shutdown() {
-        executor.shutdownNow();
+        executor.shutdown(); // deixa as checagens em andamento terminarem
+        try {
+            if (!executor.awaitTermination(20, java.util.concurrent.TimeUnit.SECONDS)) {
+                executor.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            executor.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
     }
 }
