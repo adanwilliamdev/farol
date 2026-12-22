@@ -36,6 +36,8 @@ public class SecurityConfig extends VaadinWebSecurity {
                                 new AntPathRequestMatcher("/api/v1/auth/login"),
                                 new AntPathRequestMatcher("/api/v1/auth/refresh"),
                                 new AntPathRequestMatcher("/api/v1/auth/logout"),
+                                new AntPathRequestMatcher("/api/v1/auth/forgot-password"),
+                                new AntPathRequestMatcher("/api/v1/auth/reset-password"),
                                 new AntPathRequestMatcher("/api/v1/public/**")).permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()));
