@@ -54,7 +54,8 @@ public class IpRateLimitFilter extends OncePerRequestFilter {
         }
         String path = request.getRequestURI();
         return !(path.equals("/api/v1/auth/login") || path.equals("/api/v1/auth/register")
-                || path.equals("/api/v1/auth/refresh"));
+                || path.equals("/api/v1/auth/refresh") || path.equals("/api/v1/auth/forgot-password")
+                || path.equals("/api/v1/auth/reset-password"));
     }
 
     @Override
