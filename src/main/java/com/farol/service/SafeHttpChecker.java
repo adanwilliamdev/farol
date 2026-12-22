@@ -2,6 +2,9 @@ package com.farol.service;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
@@ -41,6 +44,9 @@ public class SafeHttpChecker implements HttpChecker, DisposableBean {
     @Override
     public CheckResult check(CheckSpec spec) {
         long start = System.nanoTime();
+        if (spec.url().startsWith("tcp://")) {
+            return checkTcp(spec, start);
+        }
         long deadline = start + spec.timeoutSeconds() * 1_000_000_000L;
         String method = spec.method() == null ? "GET" : spec.method();
         boolean wantsKeyword = spec.keyword() != null && !spec.keyword().isBlank() && method.equals("GET");
@@ -87,6 +93,39 @@ public class SafeHttpChecker implements HttpChecker, DisposableBean {
             }
             return new CheckResult(null, elapsedMs(start), false,
                     e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()));
+        }
+    }
+
+    /** "up" = a porta aceitou a conexão. O timeout vale para todos os IPs somados. */
+    private CheckResult checkTcp(CheckSpec spec, long start) {
+        if (spec.keyword() != null && !spec.keyword().isBlank()) {
+            return new CheckResult(null, 0, false, "Palavra-chave não se aplica a monitores TCP");
+        }
+        try {
+            guard.checkTarget(spec.url());
+            URI uri = URI.create(spec.url());
+            InetAddress[] addresses = InetAddress.getAllByName(uri.getHost());
+            guard.requireAllowed(addresses); // conecta exatamente nos IPs validados
+            long deadline = start + spec.timeoutSeconds() * 1_000_000_000L;
+            IOException last = null;
+            for (InetAddress address : addresses) {
+                int remaining = (int) ((deadline - System.nanoTime()) / 1_000_000);
+                if (remaining <= 0) {
+                    break;
+                }
+                try (Socket socket = new Socket()) {
+                    socket.connect(new InetSocketAddress(address, uri.getPort()), remaining);
+                    return new CheckResult(null, elapsedMs(start), true, null);
+                } catch (IOException e) {
+                    last = e;
+                }
+            }
+            return new CheckResult(null, elapsedMs(start), false,
+                    last == null ? "Tempo limite excedido" : "Falha TCP: " + last.getMessage());
+        } catch (UnsafeUrlException e) {
+            return blocked(start, e);
+        } catch (IOException | IllegalArgumentException e) {
+            return new CheckResult(null, elapsedMs(start), false, "Falha TCP: " + e.getMessage());
         }
     }
 
