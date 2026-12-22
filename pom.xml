@@ -11,10 +11,10 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.uptime</groupId>
-    <artifactId>uptime-saas</artifactId>
+    <groupId>com.farol</groupId>
+    <artifactId>farol</artifactId>
     <version>2.0.0</version>
-    <name>Uptime SaaS</name>
+    <name>Farol</name>
     <description>Plataforma de monitoramento de disponibilidade - 100% Java (Spring Boot + Vaadin)</description>
 
     <properties>
