@@ -71,6 +71,21 @@ public class MonitorService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Monitor não encontrado"));
     }
 
+    @Transactional
+    public MonitorResponse setRecoveryThreshold(UUID userId, UUID monitorId, int value) {
+        Monitor m = owned(userId, monitorId);
+        m.setRecoveryThreshold(value);
+        return MonitorResponse.from(m);
+    }
+
+    /** minutes = 0 encerra a manutenção. */
+    @Transactional
+    public MonitorResponse setMaintenance(UUID userId, UUID monitorId, int minutes) {
+        Monitor m = owned(userId, monitorId);
+        m.setMaintenanceUntil(minutes == 0 ? null : Instant.now().plusSeconds(minutes * 60L));
+        return MonitorResponse.from(m);
+    }
+
     private static String normalizeMethod(String method) {
         return method == null || method.isBlank() ? null : method.trim().toUpperCase(Locale.ROOT);
     }
