@@ -156,6 +156,8 @@ A aplicação disponibiliza endpoints REST versionados em `/api/v1`.
 |---|---|---|
 | POST | `/api/v1/auth/register` | Cadastro de usuário |
 | POST | `/api/v1/auth/login` | Autenticação e geração de token |
+| POST | `/api/v1/auth/forgot-password` | Envia link de redefinição (exige SMTP) |
+| POST | `/api/v1/auth/reset-password` | Define nova senha: `{"token","password"}` |
 | GET | `/api/v1/auth/me` | Consultar usuário autenticado |
 
 ### Monitores
