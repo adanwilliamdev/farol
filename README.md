@@ -1,4 +1,4 @@
-# 🚀 Uptime SaaS
+# 🚀 Farol
 
 Plataforma SaaS para **monitoramento de disponibilidade de aplicações e APIs HTTP**, permitindo cadastrar endpoints, acompanhar status, latência, uptime e incidentes em tempo real.
 
@@ -49,7 +49,7 @@ src/main/resources/db/migration/         (migrations Flyway em SQL: V1, V2, ...)
 
 src/main/java
 └── com/uptime/
-    ├── UptimeApplication.java
+    ├── FarolApplication.java
     │
     ├── config/
     │   ├── SecurityConfig               (cadeia JWT para /api/** + login web)
@@ -118,7 +118,7 @@ mvn -Pproduction clean package
 Executar o JAR (defina `SECRET_KEY` e `DATABASE_PASSWORD`):
 
 ```bash
-SECRET_KEY="$(openssl rand -base64 48)" DATABASE_PASSWORD=... java -jar target/uptime-saas-2.0.0.jar
+SECRET_KEY="$(openssl rand -base64 48)" DATABASE_PASSWORD=... java -jar target/farol-2.0.0.jar
 ```
 
 ### Executar com Docker
@@ -153,7 +153,7 @@ A aplicação utiliza variáveis de ambiente para configuração:
 | `DATABASE_USER` | `uptime` | Usuário do banco |
 | `DATABASE_PASSWORD` | — (obrigatória fora do profile `dev`) | Senha do banco |
 | `SECRET_KEY` | — (obrigatória fora do profile `dev`) | Chave de assinatura JWT (mínimo 32 caracteres) |
-| `JWT_ISSUER` | `uptime-saas` | Claim `iss` emitida e validada nos tokens |
+| `JWT_ISSUER` | `farol` | Claim `iss` emitida e validada nos tokens |
 | `MANAGEMENT_PORT` | `8081` | Porta de `/health` e `/metrics` (não publique na internet) |
 | `REFRESH_TOKEN_EXPIRE_DAYS` | `14` | Validade do refresh token |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `15` | Validade do access token (JWT) |
@@ -161,12 +161,13 @@ A aplicação utiliza variáveis de ambiente para configuração:
 | `AUTH_REQUESTS_PER_MINUTE` | `20` | POSTs por IP/minuto em login e cadastro (`0` = sem limite) |
 | `SCHEDULER_TICK_SECONDS` | `5` | Intervalo de execução do scheduler |
 | `NOTIFY_HTTP_TIMEOUT_SECONDS` | `5` | Timeout das notificações HTTP |
-| `SMTP_FROM` | `uptime-saas@localhost` | Endereço remetente |
+| `SMTP_FROM` | `farol@localhost` | Endereço remetente |
 | `SPRING_MAIL_HOST` | — | Servidor SMTP |
 | `SPRING_MAIL_PORT` | — | Porta SMTP |
 | `SPRING_MAIL_USERNAME` | — | Usuário SMTP |
 | `SPRING_MAIL_PASSWORD` | — | Senha SMTP |
 | `PORT` | `8080` | Porta HTTP da aplicação |
+| `PUBLIC_URL` | `http://localhost:8080` | Endereço público usado no link de confirmação de e-mail |
 | `MAX_MONITORS_PER_USER` | `50` | Limite de monitores por conta (`0` = sem limite) |
 | `RETENTION_DAYS` | `90` | Dias de histórico de checagens mantidos (`0` = nunca apagar) |
 | `ALLOW_PRIVATE_TARGETS` | `false` | Permite monitores/webhooks para localhost e redes privadas (veja abaixo) |
