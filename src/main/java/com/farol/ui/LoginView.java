@@ -46,7 +46,8 @@ public class LoginView extends VerticalLayout implements BeforeEnterObserver {
                 .set("max-width", "420px");
 
         add(new Html("<div>" + SvgCharts.pulseMark(48) + "</div>"), title, subtitle, login,
-                new RouterLink("Não tem conta? Criar conta", RegisterView.class));
+                new RouterLink("Não tem conta? Criar conta", RegisterView.class),
+                new RouterLink("Esqueci minha senha", ResetPasswordView.class));
     }
 
     @Override
