@@ -179,7 +179,7 @@ public class DashboardView extends VerticalLayout {
     private void buildForm() {
         nameField.setPlaceholder("api-principal");
         nameField.setRequiredIndicatorVisible(true);
-        urlField.setPlaceholder("https://api.exemplo.com/health");
+        urlField.setPlaceholder("https://api.exemplo.com/health ou tcp://host:porta");
         urlField.setRequiredIndicatorVisible(true);
         intervalField.setValue(60);
         intervalField.setMin(30);
@@ -548,6 +548,8 @@ public class DashboardView extends VerticalLayout {
         details.getStyle().set("border-top", "1px dashed var(--lumo-contrast-20pct)")
                 .set("padding", "var(--lumo-space-m) var(--lumo-space-xs)");
 
+        details.add(buildOperations(m));
+
         if (history.buckets().isEmpty()) {
             Span none = new Span("Ainda não há checagens suficientes neste período para gerar o gráfico.");
             none.getStyle().set("color", MUTED).set("font-size", "var(--lumo-font-size-xs)");
@@ -585,6 +587,53 @@ public class DashboardView extends VerticalLayout {
             }
         }
         return details;
+    }
+
+    /** Manutenção, limiar de recuperação e validade do certificado. */
+    private Component buildOperations(MonitorResponse m) {
+        boolean inMaintenance = m.maintenanceUntil() != null && m.maintenanceUntil().isAfter(Instant.now());
+
+        Button maintenance = new Button(inMaintenance ? "Encerrar manutenção" : "Manutenção por 1 h",
+                e -> runAction(() -> monitorService.setMaintenance(user.getId(), m.id(), inMaintenance ? 0 : 60)));
+        maintenance.addThemeVariants(ButtonVariant.LUMO_SMALL);
+
+        IntegerField recovery = intField("Sucessos para recuperar", m.recoveryThreshold(), 1, 10);
+        recovery.addValueChangeListener(e -> {
+            Integer v = e.getValue();
+            if (e.isFromClient() && v != null && v >= 1 && v <= 10) {
+                runAction(() -> monitorService.setRecoveryThreshold(user.getId(), m.id(), v));
+            }
+        });
+
+        HorizontalLayout bar = new HorizontalLayout(maintenance, recovery);
+        bar.setAlignItems(FlexComponent.Alignment.END);
+        bar.getStyle().set("flex-wrap", "wrap").set("margin-bottom", "var(--lumo-space-m)");
+
+        List<String> notes = new ArrayList<>();
+        if (inMaintenance) {
+            notes.add("Em manutenção até " + dateTime.format(m.maintenanceUntil()));
+        }
+        if (m.sslExpiresAt() != null && m.url().startsWith("https://")) {
+            long days = Duration.between(Instant.now(), m.sslExpiresAt()).toDays();
+            notes.add(m.sslExpiresAt().isBefore(Instant.now()) ? "Certificado SSL vencido"
+                    : "Certificado SSL expira em " + days + " dia(s)");
+        }
+        if (!notes.isEmpty()) {
+            Span info = new Span(String.join(" · ", notes));
+            info.getStyle().set("color", MUTED).set("font-size", "var(--lumo-font-size-xs)");
+            bar.add(info);
+        }
+        return bar;
+    }
+
+    private void runAction(Runnable action) {
+        try {
+            action.run();
+            toast("Monitor atualizado", NotificationVariant.LUMO_SUCCESS);
+        } catch (ApiException e) {
+            toast(e.getMessage(), NotificationVariant.LUMO_ERROR);
+        }
+        refresh();
     }
 
     private Component uptimeChart(MonitorHistory history) {
