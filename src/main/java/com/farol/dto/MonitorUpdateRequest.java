@@ -16,7 +16,7 @@ public record MonitorUpdateRequest(
         String name,
 
         @Size(max = 500, message = "URL muito longa (máx. 500)")
-        @Pattern(regexp = "^https?://\\S+$", message = "A URL deve começar com http:// ou https://")
+        @Pattern(regexp = "^(https?|tcp)://\\S+$", message = "Use http://, https:// ou tcp://host:porta")
         String url,
 
         @Min(value = 30, message = "Intervalo mínimo: 30s") @Max(value = 3600, message = "Intervalo máximo: 3600s")
