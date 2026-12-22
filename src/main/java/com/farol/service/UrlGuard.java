@@ -51,6 +51,24 @@ public final class UrlGuard {
         }
     }
 
+    /** Alvo de monitor: http(s):// ou tcp://host:porta. Webhooks continuam usando checkSyntax. */
+    public void checkTarget(String url) {
+        if (url == null || !url.startsWith("tcp://")) {
+            checkSyntax(url);
+            return;
+        }
+        URI uri;
+        try {
+            uri = new URI(url.trim());
+        } catch (URISyntaxException e) {
+            throw new UnsafeUrlException("Endereço TCP inválido");
+        }
+        if (uri.getHost() == null || uri.getPort() < 1 || uri.getPort() > 65535) {
+            throw new UnsafeUrlException("Use o formato tcp://host:porta");
+        }
+        checkSyntax("http://" + uri.getHost() + ":" + uri.getPort()); // mesmas regras de host
+    }
+
     /** Resolve o host e rejeita se qualquer endereço for interno. Lança {@link UnknownHostException} se não resolver. */
     public void checkResolved(URI uri) throws UnknownHostException {
         requireHttp(uri);
