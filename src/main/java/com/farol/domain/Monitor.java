@@ -97,6 +97,12 @@ public class Monitor {
     public void setMaintenanceUntil(Instant v) { this.maintenanceUntil = v; }
     public boolean inMaintenance(Instant now) { return maintenanceUntil != null && now.isBefore(maintenanceUntil); }
 
+    /** Gravado apenas pelo SslExpiryMonitor. */
+    @Column(name = "ssl_expires_at", insertable = false, updatable = false)
+    private Instant sslExpiresAt;
+
+    public Instant getSslExpiresAt() { return sslExpiresAt; }
+
     protected Monitor() {
     }
 
