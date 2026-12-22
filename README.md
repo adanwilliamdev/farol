@@ -29,6 +29,7 @@
 | Monitoramento | GET ou HEAD, status esperado, palavra-chave, intervalo e timeout por monitor, checagem imediata |
 | Incidentes | Abertura após falhas consecutivas e resolução automática |
 | Alertas | E-mail confirmado pelo destinatário e webhook (Slack, Discord, Telegram ou JSON), com reenvio por canal |
+| Certificado SSL | Alerta quando faltam 30, 7 e 1 dia para expirar |
 | Indicadores | Uptime, latência média, p95 e histórico |
 | Status público | Opcional, sem expor URLs nem causas técnicas |
 | Operação | Várias instâncias, métricas Prometheus e verificação de saúde |
