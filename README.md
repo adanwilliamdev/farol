@@ -148,6 +148,8 @@ A aplicação utiliza variáveis de ambiente para configuração:
 
 ## API REST
 
+Documentação interativa em `/swagger-ui.html` (ligada no profile `dev`; fora dele, `SWAGGER_ENABLED=true`).
+
 A aplicação disponibiliza endpoints REST versionados em `/api/v1`.
 
 ### Autenticação
