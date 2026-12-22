@@ -11,7 +11,7 @@ RUN mvn -B -Pproduction -DskipTests clean package
 FROM eclipse-temurin:21-jre
 RUN groupadd --system app && useradd --system --gid app --home-dir /app app
 WORKDIR /app
-COPY --from=build /workspace/target/uptime-saas-*.jar app.jar
+COPY --from=build /workspace/target/farol-*.jar app.jar
 USER app
 EXPOSE 8080
 # Respeita os limites de memória do container e reinicia (via restart policy) em caso de OOM
