@@ -1,0 +1,32 @@
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Figtree:wght@400;500;600&display=swap');
+html {
+  --lumo-font-family: 'Figtree', system-ui, sans-serif;
+  --lumo-base-color: #fff;
+  --lumo-primary-color: #14456b;
+  --lumo-primary-text-color: #14456b;
+  --lumo-success-color: #14866d;
+  --lumo-error-color: #cf3f34;
+  --lumo-warning-color: #c77d11;
+  --lumo-border-radius-l: 14px;
+  --farol-sea: #0c2438;
+  --farol-lamp: #ffc44d;
+  background: #eef3f6;
+}
+html[theme~="dark"] {
+  --lumo-base-color: #122b40;
+  --lumo-primary-color: #ffc44d;
+  --lumo-primary-text-color: #ffc44d;
+  --lumo-primary-contrast-color: #0c2438;
+  background: #081a29;
+}
+h1, h2, h3, .farol-brand { font-family: 'Bricolage Grotesque', var(--lumo-font-family); letter-spacing: -.01em; }
+.farol-top { background: var(--farol-sea); color: #fff; border-radius: var(--lumo-border-radius-l); padding: 10px 16px; flex-wrap: wrap; }
+.farol-top vaadin-button { color: #fff; }
+.farol-top vaadin-button[theme~="primary"] { background: var(--farol-lamp); color: var(--farol-sea); }
+.farol-brand { font-size: 1.5rem; font-weight: 700; }
+/* o facho: a cor mostra o estado geral */
+.farol-hero { min-height: 120px; display: flex; align-items: center; border-left: 8px solid var(--beam) !important;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--beam) 24%, var(--lumo-base-color)), var(--lumo-base-color) 70%) !important; }
+.farol-hero h2 { font-size: clamp(1.6rem, 5vw, 2.6rem); }
+.farol-row { border-left: 4px solid var(--state); padding: 8px 4px 8px 12px; border-bottom: 1px solid var(--lumo-contrast-10pct); }
+.farol-login { background: radial-gradient(ellipse 80% 45% at 50% 0, rgba(255,196,77,.35), transparent); }
