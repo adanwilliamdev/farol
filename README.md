@@ -1,83 +1,52 @@
-# 🚀 Farol
+# Farol
 
-Plataforma SaaS para **monitoramento de disponibilidade de aplicações e APIs HTTP**, permitindo cadastrar endpoints, acompanhar status, latência, uptime e incidentes em tempo real.
+**Monitoramento de disponibilidade para sites e APIs HTTP.** O Farol verifica seus endpoints, abre incidentes quando algo cai, avisa sua equipe e publica uma página de status para seus clientes.
 
-Desenvolvida integralmente em **Java 21**, incluindo backend e frontend, com foco em monitoramento automatizado, detecção inteligente de falhas, segurança e observabilidade.
+`Java 21` `Spring Boot 3.3` `Vaadin 24` `PostgreSQL` `Docker`
 
-## ✨ Funcionalidades
+## Sumário
 
-- 🔐 **Autenticação e segurança:** cadastro de usuários, login e autenticação JWT.
-- 🌐 **Gerenciamento de monitores:** CRUD de endpoints HTTP com configurações individuais de intervalo, timeout e status esperado.
-- 📡 **Monitoramento automatizado:** verificações periódicas utilizando threads virtuais do Java 21.
-- 🧠 **Detecção inteligente de falhas:** mecanismo anti-flapping com limite configurável de falhas consecutivas (`failure_threshold`).
-- 🚨 **Gerenciamento de incidentes:** abertura e resolução automática de incidentes.
-- 🔔 **Sistema de notificações:** alertas por webhook (Slack/Discord) e e-mail via SMTP.
-- 📊 **Histórico e indicadores:** uptime, latência média, percentil p95 e histórico de verificações.
-- ⚡ **Atualização em tempo real:** sincronização automática do dashboard utilizando Vaadin Push.
-- 📈 **Observabilidade:** métricas Prometheus em `/metrics` e verificação de saúde em `/health` (porta de gerenciamento 8081).
-- 🌍 **Página de status pública (opt-in):** endereço próprio (`/status/{slug}`), você escolhe quais monitores aparecem; mostra estado geral, uptime de 30 dias e incidentes recentes, sem expor URLs nem causas técnicas.
-- 🔁 **Verificar agora:** força uma checagem imediata de um monitor (API e botão no dashboard), com limite por monitor.
-- 🗄️ **Persistência e versionamento:** PostgreSQL com migrations gerenciadas pelo Flyway.
+[Telas](#telas) · [Recursos](#recursos) · [Início rápido](#início-rápido) · [Como executar](#como-executar) · [Configuração](#configuração) · [API REST](#api-rest) · [Segurança](#segurança)
 
-## 🧩 Stack Tecnológica
+## Telas
 
-| Camada | Tecnologia |
+### Página de status pública
+
+![Página de status pública do Farol, com dados de demonstração](docs/telas/status-publico.png)
+
+<!-- Depois de rodar scripts/capturar_telas.py, remova este comentário para exibir:
+### Painel
+![Painel de monitores](docs/telas/painel.png)
+### Login e cadastro
+![Login](docs/telas/login.png)
+![Cadastro](docs/telas/cadastro.png)
+-->
+
+## Recursos
+
+| Área | O que o Farol faz |
 |---|---|
-| Linguagem | **Java 21** |
-| Backend | Spring Boot 3.3 |
-| Interface Web | Vaadin Flow 24 |
-| API REST | Spring Web |
-| Segurança | Spring Security, JWT (HS256), BCrypt |
-| Persistência | Spring Data JPA, Hibernate |
-| Banco de Dados | PostgreSQL |
-| Migrations | Flyway |
-| Validação | Jakarta Bean Validation |
-| Agendamento | Spring Scheduler (`@Scheduled`) |
-| Concorrência | Java Virtual Threads |
-| Comunicação em tempo real | Vaadin Push |
-| Gráficos | SVG gerado em Java |
-| Monitoramento | Micrometer, Prometheus |
-| E-mail | Spring Mail / SMTP |
-| Testes | JUnit 5, Mockito, MockMvc |
-| Infraestrutura | Docker, Docker Compose |
-| Build | Maven |
+| Monitoramento | GET ou HEAD, status esperado, palavra-chave, intervalo e timeout por monitor, checagem imediata |
+| Incidentes | Abertura após falhas consecutivas e resolução automática |
+| Alertas | E-mail confirmado pelo destinatário e webhook (Slack, Discord, Telegram ou JSON), com reenvio por canal |
+| Indicadores | Uptime, latência média, p95 e histórico |
+| Status público | Opcional, sem expor URLs nem causas técnicas |
+| Operação | Várias instâncias, métricas Prometheus e verificação de saúde |
 
-## 🏗️ Arquitetura do Projeto
+## Início rápido
 
-```text
-src/main/resources/db/migration/         (migrations Flyway em SQL: V1, V2, ...)
-
-src/main/java
-└── com/uptime/
-    ├── FarolApplication.java
-    │
-    ├── config/
-    │   ├── SecurityConfig               (cadeia JWT para /api/** + login web)
-    │   ├── BeansConfig                  (JWT, BCrypt, UrlGuard, LoginAttemptService)
-    │   ├── UptimeProperties             (propriedades uptime.*)
-    │   ├── DbUserDetailsService
-    │   └── LoginAttemptListener
-    │
-    ├── domain/        AppUser, Monitor, PingLog, Incident
-    ├── repository/    Spring Data Repositories
-    ├── dto/           Contratos da API (Java Records)
-    │
-    ├── service/
-    │   ├── CheckRecorder, MonitorCheckRunner, MonitorScheduler, MonitorClaimService
-    │   ├── SafeHttpChecker, SafeHttpClients, UrlGuard   (checagem HTTP com proteção SSRF)
-    │   ├── NotificationService, IncidentNotifier, NotificationRetryScheduler
-    │   ├── MonitorEvents, PgEventRelay, UptimeMetrics
-    │   ├── StatusPageService, StatusPageHtml, StatusSummary   (página de status pública)
-    │   ├── RefreshTokenService
-    │   ├── MonitorService, UserService, TokenService
-    │   ├── LoginAttemptService          (anti força bruta)
-    │   └── PingLogRetention             (limpeza do histórico)
-    │
-    ├── api/           Controllers REST (inclui PublicStatusController, sem login)
-    └── ui/            LoginView, RegisterView, DashboardView, SvgCharts
+```bash
+cp infra/.env.example infra/.env   # preencha POSTGRES_PASSWORD e SECRET_KEY
+docker compose -f infra/docker-compose.yml --profile app up --build
 ```
 
-## ⚙️ Como executar
+Acesse http://localhost:8080. Em produção, defina `PUBLIC_URL` para que os links de confirmação de e-mail funcionem.
+
+## Stack e arquitetura
+
+Aplicação única em Java: interface Vaadin, API REST com JWT, agendador com threads virtuais e PostgreSQL com migrations Flyway. O código está em `src/main/java/com/farol`, dividido em `ui`, `api`, `service`, `repository`, `domain`, `dto` e `config`.
+
+## Como executar
 
 ### Pré-requisitos
 
@@ -143,7 +112,7 @@ Os testes de integração sobem um PostgreSQL real via Testcontainers, então pr
 # (cobertura: target/site/jacoco/index.html após `mvn verify`)
 ```
 
-## 🔧 Configuração
+## Configuração
 
 A aplicação utiliza variáveis de ambiente para configuração:
 
@@ -176,7 +145,7 @@ A aplicação utiliza variáveis de ambiente para configuração:
 
 > **Segurança:** configure uma chave JWT forte e exclusiva em ambientes de produção. Nunca utilize credenciais padrão em ambientes públicos.
 
-## 🔌 API REST
+## API REST
 
 A aplicação disponibiliza endpoints REST versionados em `/api/v1`.
 
@@ -243,7 +212,7 @@ O login retorna um `access_token`, utilizado nas requisições protegidas:
 Authorization: Bearer <access_token>
 ```
 
-## 🧠 Detecção e gerenciamento de incidentes
+## Detecção e gerenciamento de incidentes
 
 O mecanismo de monitoramento utiliza verificações automatizadas e um sistema de tolerância a falhas para evitar notificações causadas por instabilidades momentâneas.
 
@@ -257,7 +226,7 @@ O mecanismo de monitoramento utiliza verificações automatizadas e um sistema d
 6. Quando uma nova verificação retorna sucesso, o monitor volta ao estado operacional e o incidente é resolvido automaticamente.
 7. Os eventos são publicados para atualizar os dashboards conectados em tempo real.
 
-## 📊 Indicadores de monitoramento
+## Indicadores de monitoramento
 
 O sistema acompanha indicadores importantes para análise de disponibilidade e desempenho:
 
@@ -268,9 +237,9 @@ O sistema acompanha indicadores importantes para análise de disponibilidade e d
 - **Notificações:** webhook em formato nativo para Slack, Discord e Telegram (JSON genérico nos demais) e e-mail. Alertas que falham são reenviados (backoff de 2 a 30 min, até 5 tentativas).
 - **Status HTTP:** comparação entre o código recebido com o esperado para o monitor. Se o esperado for 3xx, o redirect não é seguido.
 
-## 🛡️ Segurança
+## Segurança
 
-- **Proteção SSRF:** por padrão, monitores e webhooks que apontem para `localhost`, IPs privados, link-local (ex.: `169.254.169.254`) ou CGNAT são rejeitados no cadastro e novamente a cada checagem (incluindo cada redirect, que é seguido manualmente, até 5 saltos). Para monitorar serviços da rede interna em uma instalação própria, use `ALLOW_PRIVATE_TARGETS=true`. *Limitação:* há uma pequena janela de DNS rebinding entre a validação e a conexão; em ambientes de alto risco, complemente com regras de egress no firewall.
+- **Proteção SSRF:** por padrão, monitores e webhooks que apontem para `localhost`, IPs privados, link-local (ex.: `169.254.169.254`) ou CGNAT são rejeitados no cadastro e novamente a cada checagem (incluindo cada redirect, que é seguido manualmente, até 5 saltos). Para monitorar serviços da rede interna em uma instalação própria, use `ALLOW_PRIVATE_TARGETS=true`.
 - **Força bruta:** após `LOGIN_MAX_FAILURES` falhas, o e-mail fica bloqueado por `LOGIN_LOCK_MINUTES` (HTTP 429 na API). O contador é em memória, por instância.
 - **Limites por conta:** `MAX_MONITORS_PER_USER` evita abuso de recursos.
 - **Segredos:** `SECRET_KEY` e a senha do banco são obrigatórias; fora dos profiles `dev`/`test` a aplicação **falha na inicialização** se estiverem ausentes, fracas ou com valor de exemplo (veja `infra/.env.example`). O Postgres do `docker-compose` escuta apenas em `127.0.0.1`.
@@ -282,6 +251,6 @@ O sistema acompanha indicadores importantes para análise de disponibilidade e d
 - **Anti-SSRF / DNS rebinding:** as checagens e webhooks usam um cliente HTTP cujo resolvedor DNS valida todos os IPs e conecta exatamente neles (sem segunda resolução). Redirects são revalidados a cada salto.
 - **Refresh token:** `POST /api/v1/auth/refresh` troca um refresh token por um novo par (rotação); reapresentar um token já usado revoga todos os tokens do usuário. `POST /api/v1/auth/logout` revoga o token. O access token (JWT, 15 min por padrão) segue stateless: a revogação vale a partir do próximo refresh.
 
-## 🗄️ Retenção de dados
+## Retenção de dados
 
 Uma rotina diária (03:17) remove, em lotes de 5.000 linhas, as checagens com mais de `RETENTION_DAYS` dias. Consultas de uptime com janela maior que a retenção refletem apenas o período mantido.
