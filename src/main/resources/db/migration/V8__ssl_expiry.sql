@@ -1,0 +1,3 @@
+ALTER TABLE monitors ADD COLUMN ssl_expires_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE monitors ADD COLUMN ssl_checked_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE monitors ADD COLUMN ssl_alert_level INTEGER;
