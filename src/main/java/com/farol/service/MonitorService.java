@@ -56,7 +56,7 @@ public class MonitorService {
     private void validateTargets(String url, String webhookUrl) {
         try {
             if (url != null) {
-                guard.checkSyntax(url);
+                guard.checkTarget(url);
             }
             if (webhookUrl != null && !webhookUrl.isBlank()) {
                 guard.checkSyntax(webhookUrl);
