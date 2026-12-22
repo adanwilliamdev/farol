@@ -71,6 +71,18 @@ public class MonitorController {
         return service.checkNow(CurrentUser.id(jwt), id);
     }
 
+    @PostMapping("/{id}/recovery-threshold")
+    public MonitorResponse recoveryThreshold(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+                                             @RequestParam int value) {
+        return service.setRecoveryThreshold(CurrentUser.id(jwt), id, range("value", value, 1, 10));
+    }
+
+    @PostMapping("/{id}/maintenance")
+    public MonitorResponse maintenance(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+                                       @RequestParam int minutes) {
+        return service.setMaintenance(CurrentUser.id(jwt), id, range("minutes", minutes, 0, 10080));
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
