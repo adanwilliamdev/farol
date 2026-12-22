@@ -31,6 +31,7 @@ services:
       DATABASE_USER: ${POSTGRES_USER:-uptime}
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD em infra/.env}
       # Obrigatória (>= 32 caracteres); gere com: openssl rand -base64 48 (veja infra/.env.example)
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
       SECRET_KEY: ${SECRET_KEY:?Defina SECRET_KEY em infra/.env}
     ports:
       # Só a 8080 é publicada. /health e /metrics ficam na 8081 (rede interna do compose).
