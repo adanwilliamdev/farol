@@ -166,6 +166,8 @@ A aplicação disponibiliza endpoints REST versionados em `/api/v1`.
 | PATCH | `/api/v1/monitors/{id}` | Atualizar configurações |
 | POST | `/api/v1/monitors/{id}/check` | Agendar checagem imediata (202; 409 se pausado; 429 se checado há < 10 s) |
 | DELETE | `/api/v1/monitors/{id}` | Remover monitor |
+| POST | `/api/v1/monitors/{id}/recovery-threshold?value=2` | Sucessos seguidos para resolver incidente (1 a 10; padrão 1) |
+| POST | `/api/v1/monitors/{id}/maintenance?minutes=60` | Não abre incidentes no período (0 encerra; máx. 7 dias) |
 
 ### Histórico e incidentes
 
