@@ -50,7 +50,10 @@ public class SecurityConfig extends VaadinWebSecurity {
         // /status/** é a página de status pública (somente leitura, sem login).
         http.authorizeHttpRequests(a -> a.requestMatchers(new AntPathRequestMatcher("/health/**"),
                 new AntPathRequestMatcher("/status/**"),
-                new AntPathRequestMatcher("/confirm-email")).permitAll());
+                new AntPathRequestMatcher("/confirm-email"),
+                new AntPathRequestMatcher("/swagger-ui.html"),
+                new AntPathRequestMatcher("/swagger-ui/**"),
+                new AntPathRequestMatcher("/v3/api-docs/**")).permitAll());
         http.csrf(c -> c.ignoringRequestMatchers(new AntPathRequestMatcher("/confirm-email")));
         super.configure(http);
         setLoginView(http, LoginView.class);
