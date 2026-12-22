@@ -58,9 +58,13 @@ public class CheckRecorder {
         }
 
         boolean becameDown = !result.up()
+                && !monitor.inMaintenance(Instant.now())
                 && !Boolean.FALSE.equals(monitor.getLastStatus())
                 && monitor.getConsecutiveFailures() >= monitor.getFailureThreshold();
-        boolean becameUp = result.up() && !Boolean.TRUE.equals(monitor.getLastStatus());
+        // a primeira checagem não espera o limiar de recuperação
+        boolean becameUp = result.up() && !Boolean.TRUE.equals(monitor.getLastStatus())
+                && (monitor.getLastStatus() == null
+                    || monitor.getConsecutiveSuccesses() >= monitor.getRecoveryThreshold());
 
         if (becameDown) {
             monitor.setLastStatus(false);
