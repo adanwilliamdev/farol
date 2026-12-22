@@ -1,0 +1,2 @@
+ALTER TABLE monitors ADD COLUMN recovery_threshold INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE monitors ADD COLUMN maintenance_until TIMESTAMP WITH TIME ZONE;
