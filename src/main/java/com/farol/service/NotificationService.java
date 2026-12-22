@@ -36,7 +36,7 @@ import com.farol.config.UptimeProperties;
 @Service
 public class NotificationService implements DisposableBean {
 
-    public enum EventKind { OPENED, RESOLVED }
+    public enum EventKind { OPENED, RESOLVED, SSL_EXPIRING }
 
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
 
@@ -98,6 +98,9 @@ public class NotificationService implements DisposableBean {
     }
 
     static String buildMessage(String name, String url, EventKind event, String cause) {
+        if (event == EventKind.SSL_EXPIRING) {
+            return "⚠️ \"" + name + "\" (" + url + ")\n" + cause;
+        }
         if (event == EventKind.OPENED) {
             return "🚨 Incidente aberto para \"" + name + "\" (" + url + ")\n"
                     + "Motivo: " + (cause == null || cause.isBlank() ? "indisponível" : cause);
@@ -143,7 +146,11 @@ public class NotificationService implements DisposableBean {
             SimpleMailMessage msg = new SimpleMailMessage();
             msg.setFrom(props.notifications().mailFrom());
             msg.setTo(to);
-            msg.setSubject("[Farol] " + (event == EventKind.OPENED ? "Incidente" : "Resolvido") + ": " + name);
+            msg.setSubject("[Farol] " + (switch (event) {
+                case OPENED -> "Incidente";
+                case RESOLVED -> "Resolvido";
+                case SSL_EXPIRING -> "Certificado SSL";
+            }) + ": " + name);
             msg.setText(buildMessage(name, url, event, cause));
             sender.send(msg);
             metrics.notification("email", true);
