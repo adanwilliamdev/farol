@@ -83,6 +83,20 @@ public class Monitor {
     @Column(name = "is_public", nullable = false)
     private boolean publicVisible = false;
 
+    /** Sucessos consecutivos necessários para encerrar uma queda. */
+    @Column(name = "recovery_threshold", nullable = false)
+    private int recoveryThreshold = 1;
+
+    /** Até este instante, falhas não abrem incidente (null = sem manutenção). */
+    @Column(name = "maintenance_until")
+    private Instant maintenanceUntil;
+
+    public int getRecoveryThreshold() { return recoveryThreshold; }
+    public void setRecoveryThreshold(int v) { this.recoveryThreshold = v; }
+    public Instant getMaintenanceUntil() { return maintenanceUntil; }
+    public void setMaintenanceUntil(Instant v) { this.maintenanceUntil = v; }
+    public boolean inMaintenance(Instant now) { return maintenanceUntil != null && now.isBefore(maintenanceUntil); }
+
     protected Monitor() {
     }
 
