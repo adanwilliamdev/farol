@@ -62,6 +62,24 @@ class CheckFlowTest extends IntegrationTestBase {
         return new CheckResult(200, 80, true, null);
     }
 
+    @Autowired com.farol.service.AlertChannelService channels;
+
+    @Test
+    void incidenteEnviaAlertaParaOCanalDoMonitor() {
+        MonitorResponse m = newMonitor(1);
+        var channel = channels.create(userId, "plantão", "WEBHOOK", "https://hooks.example.com/plantao");
+        channels.assign(userId, m.id(), java.util.List.of(channel.id()));
+
+        recorder.record(m.id(), down500());
+        channels.dispatch();
+
+        org.mockito.Mockito.verify(notifications).notify(
+                org.mockito.ArgumentMatchers.eq(NotificationService.EventKind.OPENED),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.eq(channel.target()), org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.any());
+    }
+
     @Test
     void umaUnicaFalhaNaoAbreIncidenteComThreshold2() {
         MonitorResponse m = newMonitor(2);
