@@ -29,9 +29,11 @@ public class CheckRecorder {
     private final PingLogRepository pingLogs;
     private final IncidentRepository incidents;
     private final EmailConfirmations confirmations;
+    private final AlertChannelService channels;
 
     public CheckRecorder(MonitorRepository monitors, PingLogRepository pingLogs, IncidentRepository incidents,
-                         EmailConfirmations confirmations) {
+                         EmailConfirmations confirmations, AlertChannelService channels) {
+        this.channels = channels;
         this.confirmations = confirmations;
         this.monitors = monitors;
         this.pingLogs = pingLogs;
@@ -78,11 +80,13 @@ public class CheckRecorder {
             String cause = result.errorMessage() != null
                     ? result.errorMessage()
                     : "HTTP " + result.statusCode() + " (esperado " + monitor.getExpectedStatusCode() + ")";
-            Incident created = incidents.save(new Incident(monitorId, cause));
+            Incident created = incidents.saveAndFlush(new Incident(monitorId, cause));
+            channels.enqueue(created.getId(), monitorId, NotificationService.EventKind.OPENED);
             return outcome(CheckOutcome.Kind.OPENED, monitor, created.getId(), cause);
         }
         if (becameUp && open.isPresent()) {
             open.get().resolve(Instant.now());
+            channels.enqueue(open.get().getId(), monitorId, NotificationService.EventKind.RESOLVED);
             return outcome(CheckOutcome.Kind.RESOLVED, monitor, open.get().getId(), null);
         }
         return CheckOutcome.none();
