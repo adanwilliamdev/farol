@@ -148,6 +148,8 @@ A aplicação utiliza variáveis de ambiente para configuração:
 
 ## API REST
 
+Canais de alerta: `GET`/`POST /api/v1/channels` (`{"name","type":"EMAIL|WEBHOOK","target"}`), `DELETE /api/v1/channels/{id}` e `PUT /api/v1/monitors/{id}/channels` (`{"channel_ids":[...]}`). E-mails precisam ser confirmados.
+
 Documentação interativa em `/swagger-ui.html` (ligada no profile `dev`; fora dele, `SWAGGER_ENABLED=true`).
 
 A aplicação disponibiliza endpoints REST versionados em `/api/v1`.
