@@ -32,6 +32,10 @@ public class AlertChannelService {
         this.confirmations = confirmations;
     }
 
+    private static ApiException invalid(String message) {
+        return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, message);
+    }
+
     public List<Channel> list(UUID userId) {
         return jdbc.query("select id, name, type, target from alert_channels where user_id = ? order by name",
                 (rs, n) -> new Channel(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4)),
