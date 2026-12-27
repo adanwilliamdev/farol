@@ -15,7 +15,7 @@ import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * Limite por IP (janela fixa de 1 minuto) para POST em /api/v1/auth/login, /register e /refresh.
- * Em memória, por instância. Atrás de proxy reverso, configure {@code server.forward-headers-strategy}
+ * Em memória, por instância. Atrás de proxy reverso, configure {@code server.request.header.forwarded.strategy}
  * para que {@code getRemoteAddr()} reflita o cliente real.
  */
 @Component
