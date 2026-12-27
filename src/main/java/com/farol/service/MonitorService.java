@@ -1,5 +1,6 @@
 package com.farol.service;
 
+import com.farol.domain.Incident;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -82,8 +83,52 @@ public class MonitorService {
     @Transactional
     public MonitorResponse setMaintenance(UUID userId, UUID monitorId, int minutes) {
         Monitor m = owned(userId, monitorId);
+        m.setMaintenanceFrom(null);
         m.setMaintenanceUntil(minutes == 0 ? null : Instant.now().plusSeconds(minutes * 60L));
         return MonitorResponse.from(m);
+    }
+
+    @Transactional
+    public MonitorResponse scheduleMaintenance(UUID userId, UUID monitorId, Instant from, Instant until) {
+        Monitor m = owned(userId, monitorId);
+        if (from == null || until == null || !until.isAfter(from) || !until.isAfter(Instant.now())
+                || Duration.between(from, until).compareTo(Duration.ofDays(7)) > 0) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Informe início e fim futuros, com no máximo 7 dias de duração");
+        }
+        m.setMaintenanceFrom(from);
+        m.setMaintenanceUntil(until);
+        return MonitorResponse.from(m);
+    }
+
+    @Transactional
+    public IncidentResponse acknowledge(UUID userId, UUID monitorId, UUID incidentId) {
+        owned(userId, monitorId);
+        Incident incident = incidents.findById(incidentId)
+                .filter(i -> i.getMonitorId().equals(monitorId))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Incidente não encontrado"));
+        if (incident.getResolvedAt() != null) {
+            throw new ApiException(HttpStatus.CONFLICT, "Este incidente já foi resolvido");
+        }
+        incident.acknowledge(Instant.now());
+        return IncidentResponse.from(incident);
+    }
+
+    /** Caminho secreto que o job chama; null se o monitor não for do tipo heartbeat. */
+    @Transactional(readOnly = true)
+    public String heartbeatPath(UUID userId, UUID monitorId) {
+        Monitor m = owned(userId, monitorId);
+        return m.getUrl().startsWith(Heartbeats.SCHEME) && m.getHeartbeatToken() != null
+                ? "/api/v1/public/heartbeat/" + m.getHeartbeatToken() : null;
+    }
+
+    private static void prepareHeartbeat(Monitor m) {
+        if (m.getUrl().startsWith(Heartbeats.SCHEME)) {
+            if (m.getHeartbeatToken() == null) {
+                m.setHeartbeatToken(Heartbeats.newToken());
+            }
+            m.setLastHeartbeatAt(Instant.now()); // o primeiro prazo conta a partir de agora
+        }
     }
 
     private static String normalizeMethod(String method) {
@@ -127,6 +172,7 @@ public class MonitorService {
         if (r.failureThreshold() != null) m.setFailureThreshold(r.failureThreshold());
         m.setNotifyWebhookUrl(blankToNull(r.notifyWebhookUrl()));
         m.setNotifyEmail(blankToNull(r.notifyEmail()));
+        prepareHeartbeat(m);
         Monitor saved = monitors.save(m);
         confirmations.request(userId, saved.getNotifyEmail());
         return MonitorResponse.from(saved);
@@ -145,6 +191,7 @@ public class MonitorService {
         if (r.name() != null) m.setName(r.name().trim());
         if (r.url() != null && !r.url().trim().equals(m.getUrl())) {
             m.setUrl(r.url().trim());
+            prepareHeartbeat(m);
             // histórico de estado pertence à URL antiga: recomeça do zero
             m.setConsecutiveFailures(0);
             m.setConsecutiveSuccesses(0);
@@ -207,8 +254,8 @@ public class MonitorService {
     public UptimeResponse uptime(UUID userId, UUID monitorId, int days) {
         owned(userId, monitorId);
         Instant since = Instant.now().minus(Duration.ofDays(days));
-        long total = pingLogs.countByMonitorIdAndCreatedAtGreaterThanEqual(monitorId, since);
-        long up = pingLogs.countByMonitorIdAndCreatedAtGreaterThanEqualAndUpTrue(monitorId, since);
+        long total = pingLogs.countByMonitorIdAndCreatedAtGreaterThanEqualAndInMaintenanceFalse(monitorId, since);
+        long up = pingLogs.countByMonitorIdAndCreatedAtGreaterThanEqualAndUpTrueAndInMaintenanceFalse(monitorId, since);
         Double avg = pingLogs.averageLatencyOfSuccessful(monitorId, since);
         double pct = total > 0 ? (double) up / total * 100.0 : 0.0;
         return new UptimeResponse(monitorId.toString(), days, total, up,
