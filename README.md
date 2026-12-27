@@ -130,6 +130,8 @@ A aplicação utiliza variáveis de ambiente para configuração:
 | `EVENTS_PG_NOTIFY_ENABLED` | `true` | Difunde eventos do dashboard entre instâncias |
 | `AUTH_REQUESTS_PER_MINUTE` | `20` | POSTs por IP/minuto em login e cadastro (`0` = sem limite) |
 | `SCHEDULER_TICK_SECONDS` | `5` | Intervalo de execução do scheduler |
+| `MAX_CONCURRENT_CHECKS` | `100` | Checagens simultâneas por instância |
+| `FORWARD_HEADERS_STRATEGY` | `none` | `native` somente atrás de proxy reverso confiável |
 | `NOTIFY_HTTP_TIMEOUT_SECONDS` | `5` | Timeout das notificações HTTP |
 | `SMTP_FROM` | `farol@localhost` | Endereço remetente |
 | `SPRING_MAIL_HOST` | — | Servidor SMTP |
@@ -145,6 +147,15 @@ A aplicação utiliza variáveis de ambiente para configuração:
 | `LOGIN_LOCK_MINUTES` | `15` | Duração do bloqueio e da janela de contagem |
 
 > **Segurança:** configure uma chave JWT forte e exclusiva em ambientes de produção. Nunca utilize credenciais padrão em ambientes públicos.
+
+## Tipos de monitor e operação
+
+| Recurso | Como usar |
+|---|---|
+| DNS | URL `dns://exemplo.com` |
+| Heartbeat (cron jobs) | URL `heartbeat://backup?period=86400`; o caminho secreto aparece nos detalhes do monitor |
+| Manutenção agendada | Nos detalhes do monitor ou `POST /api/v1/monitors/{id}/maintenance/schedule?from=…&until=…` |
+| Confirmar incidente | Botão "Estou vendo" ou `POST /api/v1/monitors/{id}/incidents/{incidentId}/ack` |
 
 ## API REST
 
