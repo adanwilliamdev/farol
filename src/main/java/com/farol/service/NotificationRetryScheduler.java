@@ -13,18 +13,14 @@ public class NotificationRetryScheduler {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationRetryScheduler.class);
 
-    private final IncidentNotifier notifier;
+    private final BackgroundTask task;
 
     public NotificationRetryScheduler(IncidentNotifier notifier) {
-        this.notifier = notifier;
+        this.task = new BackgroundTask("notification-retry", notifier::retryPending);
     }
 
     @Scheduled(fixedDelayString = "PT60S", initialDelayString = "PT30S")
     public void retry() {
-        try {
-            notifier.retryPending();
-        } catch (RuntimeException e) {
-            log.error("Erro ao reenviar notificações pendentes", e);
-        }
+        task.trigger();
     }
 }
