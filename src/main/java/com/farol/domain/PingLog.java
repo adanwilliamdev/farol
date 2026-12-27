@@ -36,6 +36,13 @@ public class PingLog {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
+    /** Checagem feita durante manutenção: não conta em uptime nem latência. */
+    @Column(name = "in_maintenance", nullable = false)
+    private boolean inMaintenance;
+
+    public void markMaintenance() { this.inMaintenance = true; }
+    public boolean isInMaintenance() { return inMaintenance; }
+
     protected PingLog() {
     }
 
