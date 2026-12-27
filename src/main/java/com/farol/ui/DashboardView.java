@@ -1,8 +1,6 @@
 package com.farol.ui;
 
 import java.time.DateTimeException;
-import java.time.Duration;
-import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -16,10 +14,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import com.farol.domain.AppUser;
-import com.farol.dto.HistoryBucket;
-import com.farol.dto.IncidentResponse;
-import com.farol.dto.MonitorHistory;
-import com.farol.dto.MonitorRequest;
 import com.farol.dto.MonitorUpdateRequest;
 import com.farol.dto.MonitorResponse;
 import com.farol.dto.PingLogResponse;
@@ -38,30 +32,21 @@ import com.vaadin.flow.component.UIDetachedException;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
-import com.vaadin.flow.component.details.Details;
-import com.vaadin.flow.component.dialog.Dialog;
-import com.vaadin.flow.component.formlayout.FormLayout;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.VaadinIcon;
-import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.notification.NotificationVariant;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
-import com.vaadin.flow.component.textfield.EmailField;
-import com.vaadin.flow.component.textfield.IntegerField;
-import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.shared.Registration;
 import com.vaadin.flow.spring.security.AuthenticationContext;
 import com.vaadin.flow.theme.lumo.Lumo;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
-
 import jakarta.annotation.security.PermitAll;
-import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 
 /** Painel principal: resumo, cadastro de monitores, lista com gráficos e incidentes em tempo real. */
@@ -80,7 +65,6 @@ public class DashboardView extends VerticalLayout {
     private final MonitorService monitorService;
     private final MonitorEvents events;
     private final StatusPageService statusPages;
-    private final Validator validator;
     private final AppUser user;
 
     // fuso do navegador (detectado ao anexar); até lá, o do servidor
@@ -94,15 +78,7 @@ public class DashboardView extends VerticalLayout {
     private final Div formCard = card();
     private final Div listCard = card();
 
-    private final TextField nameField = new TextField("Nome");
-    private final TextField urlField = new TextField("URL");
-    private final IntegerField intervalField = new IntegerField("Intervalo (s)");
-    private final IntegerField thresholdField = new IntegerField("Falhas até declarar offline");
-    private final IntegerField timeoutField = new IntegerField("Timeout (s)");
-    private final IntegerField statusField = new IntegerField("Status HTTP esperado");
-    private final TextField webhookField = new TextField("Webhook (Slack/Discord)");
-    private final EmailField emailField = new EmailField("E-mail para alertas");
-
+    private MonitorForms forms;
     private Button newMonitorButton;
     private Runnable unsubscribe = () -> { };
     private Registration pollRegistration;
@@ -113,7 +89,6 @@ public class DashboardView extends VerticalLayout {
         this.monitorService = monitorService;
         this.events = events;
         this.statusPages = statusPages;
-        this.validator = validator;
         this.user = authContext.getPrincipalName()
                 .flatMap(userService::findByEmail)
                 .orElseThrow(() -> new IllegalStateException("Usuário autenticado não encontrado"));
@@ -124,7 +99,8 @@ public class DashboardView extends VerticalLayout {
         setPadding(true);
         setSpacing(true);
 
-        buildForm();
+        this.forms = new MonitorForms(monitorService, validator, user.getId(), this::refresh, this::showForm);
+        forms.buildCreateForm(formCard);
         add(buildHeader(authContext), strip, formCard, listCard);
     }
 
@@ -176,97 +152,15 @@ public class DashboardView extends VerticalLayout {
         newMonitorButton.setIcon(new Icon(show ? VaadinIcon.CLOSE_SMALL : VaadinIcon.PLUS));
     }
 
-    private void buildForm() {
-        nameField.setPlaceholder("api-principal");
-        nameField.setRequiredIndicatorVisible(true);
-        urlField.setPlaceholder("https://api.exemplo.com/health ou tcp://host:porta");
-        urlField.setRequiredIndicatorVisible(true);
-        intervalField.setValue(60);
-        intervalField.setMin(30);
-        intervalField.setMax(3600);
-        intervalField.setStepButtonsVisible(true);
-        intervalField.setHelperText("Cada monitor pode ter seu próprio intervalo (mín. 30s).");
-        thresholdField.setValue(2);
-        thresholdField.setMin(1);
-        thresholdField.setMax(10);
-        thresholdField.setStepButtonsVisible(true);
-        thresholdField.setHelperText("Evita falso positivo por uma falha isolada (flapping).");
-        timeoutField.setValue(5);
-        timeoutField.setMin(1);
-        timeoutField.setMax(60);
-        timeoutField.setStepButtonsVisible(true);
-        statusField.setValue(200);
-        statusField.setMin(100);
-        statusField.setMax(599);
-        webhookField.setPlaceholder("https://hooks.slack.com/...");
-        emailField.setPlaceholder("time@empresa.com");
-        emailField.setHelperText("Alertas começam depois que o endereço confirmar pelo link que enviamos.");
-
-        FormLayout advancedForm = new FormLayout(thresholdField, timeoutField, statusField, webhookField, emailField);
-        advancedForm.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1),
-                new FormLayout.ResponsiveStep("600px", 3));
-        Details advanced = new Details("Opções avançadas (sensibilidade e notificações)", advancedForm);
-
-        Button create = new Button("Criar monitor");
-        create.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-        create.addClickListener(e -> createMonitor());
-
-        FormLayout form = new FormLayout();
-        form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1), new FormLayout.ResponsiveStep("600px", 3));
-        form.add(nameField, urlField, intervalField);
-        form.setColspan(nameField, 1);
-        form.add(advanced, 3);
-        form.add(create, 3);
-
-        formCard.add(form);
-        formCard.setVisible(false);
-    }
-
     // ------------------------------------------------------------------ ações
-
-    private void createMonitor() {
-        MonitorRequest request = new MonitorRequest(
-                nameField.getValue().trim(),
-                urlField.getValue().trim(),
-                intervalField.getValue(),
-                timeoutField.getValue(),
-                statusField.getValue(),
-                null,
-                thresholdField.getValue(),
-                blankToNull(webhookField.getValue()),
-                blankToNull(emailField.getValue()));
-
-        Set<ConstraintViolation<MonitorRequest>> violations = validator.validate(request);
-        if (!violations.isEmpty()) {
-            toast(violations.iterator().next().getMessage(), NotificationVariant.LUMO_ERROR);
-            return;
-        }
-        try {
-            monitorService.create(user.getId(), request);
-        } catch (ApiException e) {
-            toast(e.getMessage(), NotificationVariant.LUMO_ERROR);
-            return;
-        }
-        toast("Monitor criado com sucesso!", NotificationVariant.LUMO_SUCCESS);
-        nameField.clear();
-        urlField.clear();
-        webhookField.clear();
-        emailField.clear();
-        intervalField.setValue(60);
-        thresholdField.setValue(2);
-        timeoutField.setValue(5);
-        statusField.setValue(200);
-        showForm(false);
-        refresh();
-    }
 
     private void toggleActive(MonitorResponse m) {
         try {
             monitorService.update(user.getId(), m.id(),
                     new MonitorUpdateRequest(null, null, null, null, null, !m.isActive(), null, null, null));
-            toast(m.isActive() ? "Monitor pausado" : "Monitor retomado", NotificationVariant.LUMO_SUCCESS);
+            UiKit.toast(m.isActive() ? "Monitor pausado" : "Monitor retomado", NotificationVariant.LUMO_SUCCESS);
         } catch (ApiException e) {
-            toast(e.getMessage(), NotificationVariant.LUMO_ERROR);
+            UiKit.toast(e.getMessage(), NotificationVariant.LUMO_ERROR);
         }
         refresh();
     }
@@ -274,73 +168,10 @@ public class DashboardView extends VerticalLayout {
     private void checkNow(MonitorResponse m) {
         try {
             monitorService.checkNow(user.getId(), m.id());
-            toast("Verificação agendada: o resultado aparece em instantes", NotificationVariant.LUMO_SUCCESS);
+            UiKit.toast("Verificação agendada: o resultado aparece em instantes", NotificationVariant.LUMO_SUCCESS);
         } catch (ApiException e) {
-            toast(e.getMessage(), NotificationVariant.LUMO_ERROR);
+            UiKit.toast(e.getMessage(), NotificationVariant.LUMO_ERROR);
         }
-    }
-
-    private static IntegerField intField(String label, int value, int min, int max) {
-        IntegerField f = new IntegerField(label);
-        f.setMin(min);
-        f.setMax(max);
-        f.setStepButtonsVisible(true);
-        f.setValue(value);
-        return f;
-    }
-
-    private void openEditDialog(MonitorResponse m) {
-        Dialog dialog = new Dialog();
-        dialog.setHeaderTitle("Editar monitor");
-        dialog.setWidth("560px");
-        dialog.setMaxWidth("95vw");
-
-        TextField name = new TextField("Nome");
-        name.setValue(m.name());
-        TextField url = new TextField("URL");
-        url.setValue(m.url());
-        IntegerField interval = intField("Intervalo (s)", m.intervalSeconds(), 30, 3600);
-        IntegerField timeout = intField("Timeout (s)", m.timeoutSeconds(), 1, 60);
-        IntegerField status = intField("Status HTTP esperado", m.expectedStatusCode(), 100, 599);
-        IntegerField threshold = intField("Falhas até declarar offline", m.failureThreshold(), 1, 10);
-        TextField webhook = new TextField("Webhook (Slack/Discord)");
-        webhook.setValue(m.notifyWebhookUrl() == null ? "" : m.notifyWebhookUrl());
-        EmailField email = new EmailField("E-mail para alertas");
-        email.setValue(m.notifyEmail() == null ? "" : m.notifyEmail());
-
-        FormLayout form = new FormLayout(name, url, interval, timeout, status, threshold, webhook, email);
-        form.setResponsiveSteps(new FormLayout.ResponsiveStep("0", 1), new FormLayout.ResponsiveStep("480px", 2));
-        form.setColspan(name, 2);
-        form.setColspan(url, 2);
-        form.setColspan(webhook, 2);
-        form.setColspan(email, 2);
-
-        Button save = new Button("Salvar", e -> {
-            // string vazia em webhook/e-mail remove o valor (semântica do PATCH)
-            MonitorUpdateRequest request = new MonitorUpdateRequest(name.getValue().trim(), url.getValue().trim(),
-                    interval.getValue(), timeout.getValue(), status.getValue(), null, threshold.getValue(),
-                    webhook.getValue().trim(), email.getValue().trim());
-            Set<ConstraintViolation<MonitorUpdateRequest>> violations = validator.validate(request);
-            if (!violations.isEmpty()) {
-                toast(violations.iterator().next().getMessage(), NotificationVariant.LUMO_ERROR);
-                return;
-            }
-            try {
-                monitorService.update(user.getId(), m.id(), request);
-            } catch (ApiException ex) {
-                toast(ex.getMessage(), NotificationVariant.LUMO_ERROR);
-                return;
-            }
-            dialog.close();
-            toast("Monitor atualizado", NotificationVariant.LUMO_SUCCESS);
-            refresh();
-        });
-        save.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-        Button cancel = new Button("Cancelar", e -> dialog.close());
-
-        dialog.add(form);
-        dialog.getFooter().add(cancel, save);
-        dialog.open();
     }
 
     private void deleteMonitor(MonitorResponse m) {
@@ -355,9 +186,9 @@ public class DashboardView extends VerticalLayout {
             try {
                 monitorService.delete(user.getId(), m.id());
                 expanded.remove(m.id());
-                toast("Monitor removido", NotificationVariant.LUMO_SUCCESS);
+                UiKit.toast("Monitor removido", NotificationVariant.LUMO_SUCCESS);
             } catch (ApiException ex) {
-                toast(ex.getMessage(), NotificationVariant.LUMO_ERROR);
+                UiKit.toast(ex.getMessage(), NotificationVariant.LUMO_ERROR);
             }
             refresh();
         });
@@ -518,7 +349,7 @@ public class DashboardView extends VerticalLayout {
         edit.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_ICON);
         edit.setAriaLabel("Editar " + m.name());
         edit.getElement().setAttribute("title", "Editar");
-        edit.addClickListener(e -> openEditDialog(m));
+        edit.addClickListener(e -> forms.openEditDialog(m));
 
         Button delete = new Button(new Icon(VaadinIcon.TRASH));
         delete.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_ICON, ButtonVariant.LUMO_ERROR);
@@ -534,147 +365,9 @@ public class DashboardView extends VerticalLayout {
         row.addClassName("farol-row");
         row.getStyle().set("--state", statusColor(status));
         if (open) {
-            row.add(buildDetails(m));
+            row.add(new MonitorDetails(monitorService, user.getId(), dateTime, hour, this::refresh).build(m));
         }
         return row;
-    }
-
-    private Component buildDetails(MonitorResponse m) {
-        UUID userId = user.getId();
-        MonitorHistory history = monitorService.history(userId, m.id(), 24, 60);
-        List<IncidentResponse> incidents = monitorService.incidents(userId, m.id(), 5);
-
-        Div details = new Div();
-        details.getStyle().set("border-top", "1px dashed var(--lumo-contrast-20pct)")
-                .set("padding", "var(--lumo-space-m) var(--lumo-space-xs)");
-
-        details.add(buildOperations(m));
-
-        if (history.buckets().isEmpty()) {
-            Span none = new Span("Ainda não há checagens suficientes neste período para gerar o gráfico.");
-            none.getStyle().set("color", MUTED).set("font-size", "var(--lumo-font-size-xs)");
-            details.add(none);
-        } else {
-            Div charts = new Div(uptimeChart(history), latencyChart(history));
-            charts.getStyle().set("display", "grid")
-                    .set("grid-template-columns", "repeat(auto-fit, minmax(260px, 1fr))").set("gap", "var(--lumo-space-m)");
-            details.add(charts);
-        }
-
-        Span incidentsTitle = new Span("Últimos incidentes");
-        incidentsTitle.getStyle().set("color", MUTED).set("font-size", "var(--lumo-font-size-xs)")
-                .set("font-weight", "500").set("display", "block").set("margin-top", "var(--lumo-space-m)");
-        details.add(incidentsTitle);
-
-        if (incidents.isEmpty()) {
-            Span none = new Span("Nenhum incidente registrado.");
-            none.getStyle().set("color", MUTED).set("font-size", "var(--lumo-font-size-xs)");
-            details.add(none);
-        } else {
-            for (IncidentResponse inc : incidents) {
-                String period = dateTime.format(inc.startedAt())
-                        + (inc.resolvedAt() != null
-                            ? " → " + dateTime.format(inc.resolvedAt()) + " (" + humanDuration(inc.startedAt(), inc.resolvedAt()) + ")"
-                            : " → em aberto (" + humanDuration(inc.startedAt(), Instant.now()) + ")");
-                Span when = new Span(period);
-                Span cause = new Span(inc.cause() == null ? "" : inc.cause());
-                cause.getStyle().set("overflow", "hidden").set("text-overflow", "ellipsis").set("white-space", "nowrap");
-                HorizontalLayout item = new HorizontalLayout(when, cause);
-                item.setWidthFull();
-                item.setJustifyContentMode(FlexComponent.JustifyContentMode.BETWEEN);
-                item.getStyle().set("color", MUTED).set("font-size", "var(--lumo-font-size-xs)");
-                details.add(item);
-            }
-        }
-        return details;
-    }
-
-    /** Manutenção, limiar de recuperação e validade do certificado. */
-    private Component buildOperations(MonitorResponse m) {
-        boolean inMaintenance = m.maintenanceUntil() != null && m.maintenanceUntil().isAfter(Instant.now());
-
-        Button maintenance = new Button(inMaintenance ? "Encerrar manutenção" : "Manutenção por 1 h",
-                e -> runAction(() -> monitorService.setMaintenance(user.getId(), m.id(), inMaintenance ? 0 : 60)));
-        maintenance.addThemeVariants(ButtonVariant.LUMO_SMALL);
-
-        IntegerField recovery = intField("Sucessos para recuperar", m.recoveryThreshold(), 1, 10);
-        recovery.addValueChangeListener(e -> {
-            Integer v = e.getValue();
-            if (e.isFromClient() && v != null && v >= 1 && v <= 10) {
-                runAction(() -> monitorService.setRecoveryThreshold(user.getId(), m.id(), v));
-            }
-        });
-
-        HorizontalLayout bar = new HorizontalLayout(maintenance, recovery);
-        bar.setAlignItems(FlexComponent.Alignment.END);
-        bar.getStyle().set("flex-wrap", "wrap").set("margin-bottom", "var(--lumo-space-m)");
-
-        List<String> notes = new ArrayList<>();
-        if (inMaintenance) {
-            notes.add("Em manutenção até " + dateTime.format(m.maintenanceUntil()));
-        }
-        if (m.sslExpiresAt() != null && m.url().startsWith("https://")) {
-            long days = Duration.between(Instant.now(), m.sslExpiresAt()).toDays();
-            notes.add(m.sslExpiresAt().isBefore(Instant.now()) ? "Certificado SSL vencido"
-                    : "Certificado SSL expira em " + days + " dia(s)");
-        }
-        if (!notes.isEmpty()) {
-            Span info = new Span(String.join(" · ", notes));
-            info.getStyle().set("color", MUTED).set("font-size", "var(--lumo-font-size-xs)");
-            bar.add(info);
-        }
-        return bar;
-    }
-
-    private void runAction(Runnable action) {
-        try {
-            action.run();
-            toast("Monitor atualizado", NotificationVariant.LUMO_SUCCESS);
-        } catch (ApiException e) {
-            toast(e.getMessage(), NotificationVariant.LUMO_ERROR);
-        }
-        refresh();
-    }
-
-    private Component uptimeChart(MonitorHistory history) {
-        List<Double> values = new ArrayList<>();
-        List<String> colors = new ArrayList<>();
-        List<String> tips = new ArrayList<>();
-        for (HistoryBucket b : history.buckets()) {
-            values.add(b.uptimePercent());
-            colors.add(b.uptimePercent() >= 99.9 ? SvgCharts.UP : b.uptimePercent() >= 95 ? SvgCharts.WARN : SvgCharts.DOWN);
-            tips.add(hour.format(b.bucketStart()) + " — " + b.uptimePercent() + "% (" + b.totalChecks() + " checagens)");
-        }
-        return chartBlock("Disponibilidade (%)", SvgCharts.bars(values, 100, colors, tips), history);
-    }
-
-    private Component latencyChart(MonitorHistory history) {
-        List<Double> values = new ArrayList<>();
-        List<String> colors = new ArrayList<>();
-        List<String> tips = new ArrayList<>();
-        double max = 1;
-        for (HistoryBucket b : history.buckets()) {
-            values.add(b.avgLatencyMs());
-            colors.add(SvgCharts.PRIMARY);
-            tips.add(hour.format(b.bucketStart()) + " — " + Math.round(b.avgLatencyMs()) + "ms médio (p95 "
-                    + Math.round(b.p95LatencyMs()) + "ms)");
-            max = Math.max(max, b.avgLatencyMs());
-        }
-        return chartBlock("Latência média (ms) — máx. " + Math.round(max) + "ms", SvgCharts.bars(values, max, colors, tips), history);
-    }
-
-    private Component chartBlock(String title, String svg, MonitorHistory history) {
-        Span label = new Span(title);
-        label.getStyle().set("color", MUTED).set("font-size", "var(--lumo-font-size-xs)").set("font-weight", "500")
-                .set("display", "block").set("margin-bottom", "var(--lumo-space-xs)");
-        List<HistoryBucket> buckets = history.buckets();
-        Span first = new Span(hour.format(buckets.get(0).bucketStart()));
-        Span last = new Span(hour.format(buckets.get(buckets.size() - 1).bucketStart()));
-        HorizontalLayout axis = new HorizontalLayout(first, last);
-        axis.setWidthFull();
-        axis.setJustifyContentMode(FlexComponent.JustifyContentMode.BETWEEN);
-        axis.getStyle().set("color", MUTED).set("font-size", "10px");
-        return new Div(label, new Html("<div>" + svg + "</div>"), axis);
     }
 
     // ------------------------------------------------------------------ utilitários
@@ -688,20 +381,6 @@ public class DashboardView extends VerticalLayout {
                 .set("padding", "var(--lumo-space-m)")
                 .set("box-sizing", "border-box");
         return div;
-    }
-
-    private static String humanDuration(Instant from, Instant to) {
-        Duration d = Duration.between(from, to);
-        long days = d.toDays();
-        long hours = d.toHoursPart();
-        long minutes = d.toMinutesPart();
-        if (days > 0) {
-            return days + " d " + hours + " h";
-        }
-        if (hours > 0) {
-            return hours + " h " + minutes + " min";
-        }
-        return d.toMinutes() > 0 ? minutes + " min" : d.toSeconds() + " s";
     }
 
     private void applyZone(ZoneId zone) {
@@ -742,15 +421,6 @@ public class DashboardView extends VerticalLayout {
             case "pending" -> "warning";
             default -> "contrast";
         };
-    }
-
-    private static String blankToNull(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
-    }
-
-    private static void toast(String message, NotificationVariant variant) {
-        Notification n = Notification.show(message, 4000, Notification.Position.TOP_END);
-        n.addThemeVariants(variant);
     }
 
     // ------------------------------------------------------------------ tempo real
@@ -795,10 +465,10 @@ public class DashboardView extends VerticalLayout {
                 ui.access(() -> {
                     refresh();
                     if (event.type() == MonitorEvents.Type.INCIDENT_OPENED) {
-                        toast("🚨 " + event.monitorName() + " está fora do ar: " + event.cause(),
+                        UiKit.toast("🚨 " + event.monitorName() + " está fora do ar: " + event.cause(),
                                 NotificationVariant.LUMO_ERROR);
                     } else if (event.type() == MonitorEvents.Type.INCIDENT_RESOLVED) {
-                        toast("✅ " + event.monitorName() + " voltou a ficar disponível",
+                        UiKit.toast("✅ " + event.monitorName() + " voltou a ficar disponível",
                                 NotificationVariant.LUMO_SUCCESS);
                     }
                 });
