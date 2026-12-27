@@ -18,12 +18,12 @@ public interface PingLogRepository extends JpaRepository<PingLog, Long> {
     List<PingLog> findByMonitorIdAndCreatedAtGreaterThanEqualOrderByCreatedAtDesc(
             UUID monitorId, Instant since, Pageable pageable);
 
-    long countByMonitorIdAndCreatedAtGreaterThanEqual(UUID monitorId, Instant since);
+    long countByMonitorIdAndCreatedAtGreaterThanEqualAndInMaintenanceFalse(UUID monitorId, Instant since);
 
-    long countByMonitorIdAndCreatedAtGreaterThanEqualAndUpTrue(UUID monitorId, Instant since);
+    long countByMonitorIdAndCreatedAtGreaterThanEqualAndUpTrueAndInMaintenanceFalse(UUID monitorId, Instant since);
 
     @Query("select avg(p.responseTimeMs) from PingLog p "
-            + "where p.monitorId = :id and p.createdAt >= :since and p.up = true")
+            + "where p.monitorId = :id and p.createdAt >= :since and p.up = true and p.inMaintenance = false")
     Double averageLatencyOfSuccessful(@Param("id") UUID id, @Param("since") Instant since);
 
     /**
@@ -36,7 +36,7 @@ public interface PingLogRepository extends JpaRepository<PingLog, Long> {
             + "count(*) filter (where is_up) as up_count, "
             + "coalesce(avg(response_time_ms) filter (where is_up), 0) as avg_ms, "
             + "coalesce(percentile_disc(0.95) within group (order by response_time_ms) filter (where is_up), 0) as p95_ms "
-            + "from ping_logs where monitor_id = :id and created_at >= :since "
+            + "from ping_logs where monitor_id = :id and created_at >= :since and not in_maintenance "
             + "group by 1 order by 1", nativeQuery = true)
     List<Object[]> historyBuckets(@Param("id") UUID id, @Param("since") Instant since,
                                   @Param("bucketMinutes") int bucketMinutes);
@@ -44,7 +44,7 @@ public interface PingLogRepository extends JpaRepository<PingLog, Long> {
     /** Linhas [monitorId, total, sucessos, latência média dos sucessos] agrupadas por monitor. */
     @Query("select p.monitorId, count(p), sum(case when p.up = true then 1 else 0 end), "
             + "avg(case when p.up = true then p.responseTimeMs end) "
-            + "from PingLog p where p.monitorId in :ids and p.createdAt >= :since group by p.monitorId")
+            + "from PingLog p where p.monitorId in :ids and p.createdAt >= :since and p.inMaintenance = false group by p.monitorId")
     List<Object[]> summarize(@Param("ids") List<UUID> ids, @Param("since") Instant since);
 
     @Transactional
