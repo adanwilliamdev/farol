@@ -1,5 +1,11 @@
 package com.farol.service;
 
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutionException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
@@ -35,6 +41,8 @@ public class SafeHttpChecker implements HttpChecker, DisposableBean {
 
     private final UrlGuard guard;
     private final CloseableHttpClient client;
+    private final ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor(
+            Thread.ofPlatform().daemon().name("check-deadline").factory());
 
     public SafeHttpChecker(UrlGuard guard) {
         this.guard = guard;
@@ -46,6 +54,9 @@ public class SafeHttpChecker implements HttpChecker, DisposableBean {
         long start = System.nanoTime();
         if (spec.url().startsWith("tcp://")) {
             return checkTcp(spec, start);
+        }
+        if (spec.url().startsWith("dns://")) {
+            return checkDns(spec, start);
         }
         long deadline = start + spec.timeoutSeconds() * 1_000_000_000L;
         String method = spec.method() == null ? "GET" : spec.method();
@@ -65,6 +76,9 @@ public class SafeHttpChecker implements HttpChecker, DisposableBean {
                         .setResponseTimeout(Timeout.of(remainingMs, TimeUnit.MILLISECONDS))
                         .build());
 
+                // o timeout de resposta vale por leitura; o cancelamento garante o prazo total
+                ScheduledFuture<?> abort = watchdog.schedule(() -> { request.cancel(); }, remainingMs,
+                        TimeUnit.MILLISECONDS);
                 try (ClassicHttpResponse response = client.executeOpen(null, request, null)) {
                     int status = response.getCode();
                     Header location = response.getFirstHeader("Location");
@@ -78,21 +92,54 @@ public class SafeHttpChecker implements HttpChecker, DisposableBean {
                     }
                     boolean statusOk = status == spec.expectedStatusCode();
                     if (statusOk && wantsKeyword && !bodyContains(response.getEntity(), spec.keyword())) {
+                        if (System.nanoTime() >= deadline) {
+                            return timedOut(start);
+                        }
                         return new CheckResult(status, elapsedMs(start), false,
                                 "Palavra-chave \"" + spec.keyword() + "\" não encontrada na resposta");
                     }
                     return new CheckResult(status, elapsedMs(start), statusOk, null);
+                } finally {
+                    abort.cancel(false);
                 }
             }
         } catch (UnsafeUrlException e) {
             return blocked(start, e);
         } catch (IOException | IllegalArgumentException e) {
+            if (System.nanoTime() >= deadline) {
+                return timedOut(start);
+            }
             Throwable unsafe = findUnsafe(e);
             if (unsafe != null) {
                 return blocked(start, (UnsafeUrlException) unsafe);
             }
             return new CheckResult(null, elapsedMs(start), false,
                     e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()));
+        }
+    }
+
+    private static CheckResult timedOut(long start) {
+        return new CheckResult(null, elapsedMs(start), false, "Tempo limite excedido");
+    }
+
+    /** "up" = o nome resolve. O prazo vale mesmo que o resolvedor do sistema demore. */
+    private CheckResult checkDns(CheckSpec spec, long start) {
+        String host = URI.create(spec.url()).getHost();
+        FutureTask<InetAddress[]> lookup = new FutureTask<>(() -> InetAddress.getAllByName(host));
+        Thread.ofVirtual().start(lookup);
+        try {
+            guard.requireAllowed(lookup.get(spec.timeoutSeconds(), TimeUnit.SECONDS));
+            return new CheckResult(null, elapsedMs(start), true, null);
+        } catch (UnsafeUrlException e) {
+            return blocked(start, e);
+        } catch (TimeoutException e) {
+            lookup.cancel(true);
+            return timedOut(start);
+        } catch (ExecutionException e) {
+            return new CheckResult(null, elapsedMs(start), false, "Falha DNS: " + e.getCause().getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return timedOut(start);
         }
     }
 
@@ -162,6 +209,7 @@ public class SafeHttpChecker implements HttpChecker, DisposableBean {
 
     @Override
     public void destroy() throws IOException {
+        watchdog.shutdownNow();
         client.close();
     }
 }
