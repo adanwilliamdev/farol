@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.farol.service.MonitorEvents;
 
 /** Eventos de outra instância chegam aos assinantes locais via PostgreSQL LISTEN/NOTIFY. */
