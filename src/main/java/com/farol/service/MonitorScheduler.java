@@ -1,5 +1,7 @@
 package com.farol.service;
 
+import org.springframework.beans.factory.annotation.Value;
+import java.util.concurrent.Semaphore;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -29,8 +31,12 @@ public class MonitorScheduler {
     private final MonitorClaimService claims;
     private final MonitorCheckRunner runner;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+    /** Limita as checagens simultâneas; só reivindicamos o que há vaga para executar. */
+    private final Semaphore permits;
 
-    public MonitorScheduler(MonitorClaimService claims, MonitorCheckRunner runner) {
+    public MonitorScheduler(MonitorClaimService claims, MonitorCheckRunner runner,
+                            @Value("${uptime.scheduler.max-concurrent-checks:100}") int maxConcurrent) {
+        this.permits = new Semaphore(Math.max(1, maxConcurrent));
         this.claims = claims;
         this.runner = runner;
     }
@@ -39,9 +45,14 @@ public class MonitorScheduler {
     public void tick() {
         try {
             for (int batch = 0; batch < MAX_BATCHES_PER_TICK; batch++) {
-                List<UUID> ids = claims.claimDue(CLAIM_BATCH);
+                int free = Math.min(CLAIM_BATCH, permits.availablePermits());
+                if (free == 0) {
+                    break;
+                }
+                List<UUID> ids = claims.claimDue(free);
+                permits.acquireUninterruptibly(ids.size());
                 ids.forEach(this::submit);
-                if (ids.size() < CLAIM_BATCH) {
+                if (ids.size() < free) {
                     break;
                 }
             }
@@ -57,9 +68,12 @@ public class MonitorScheduler {
                     runner.run(id);
                 } catch (RuntimeException e) {
                     log.error("Falha na checagem do monitor {}", id, e);
+                } finally {
+                    permits.release();
                 }
             });
         } catch (RuntimeException e) {
+            permits.release();
             log.error("Falha ao agendar checagem do monitor {}", id, e);
         }
     }
