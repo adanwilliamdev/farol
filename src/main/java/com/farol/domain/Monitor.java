@@ -95,7 +95,27 @@ public class Monitor {
     public void setRecoveryThreshold(int v) { this.recoveryThreshold = v; }
     public Instant getMaintenanceUntil() { return maintenanceUntil; }
     public void setMaintenanceUntil(Instant v) { this.maintenanceUntil = v; }
-    public boolean inMaintenance(Instant now) { return maintenanceUntil != null && now.isBefore(maintenanceUntil); }
+    public boolean inMaintenance(Instant now) {
+        return maintenanceUntil != null && now.isBefore(maintenanceUntil)
+                && (maintenanceFrom == null || !now.isBefore(maintenanceFrom));
+    }
+
+    /** Início de uma manutenção agendada (null = imediata). */
+    @Column(name = "maintenance_from")
+    private Instant maintenanceFrom;
+
+    @Column(name = "heartbeat_token", length = 64)
+    private String heartbeatToken;
+
+    @Column(name = "last_heartbeat_at")
+    private Instant lastHeartbeatAt;
+
+    public Instant getMaintenanceFrom() { return maintenanceFrom; }
+    public void setMaintenanceFrom(Instant v) { this.maintenanceFrom = v; }
+    public String getHeartbeatToken() { return heartbeatToken; }
+    public void setHeartbeatToken(String v) { this.heartbeatToken = v; }
+    public Instant getLastHeartbeatAt() { return lastHeartbeatAt; }
+    public void setLastHeartbeatAt(Instant v) { this.lastHeartbeatAt = v; }
 
     /** Gravado apenas pelo SslExpiryMonitor. */
     @Column(name = "ssl_expires_at", insertable = false, updatable = false)
