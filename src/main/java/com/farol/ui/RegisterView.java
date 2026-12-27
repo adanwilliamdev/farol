@@ -1,5 +1,7 @@
 package com.farol.ui;
 
+import com.vaadin.flow.server.VaadinRequest;
+import com.farol.config.IpRateLimitFilter;
 import java.util.Set;
 
 import com.farol.dto.RegisterRequest;
@@ -29,7 +31,7 @@ import jakarta.validation.Validator;
 @AnonymousAllowed
 public class RegisterView extends VerticalLayout {
 
-    public RegisterView(UserService users, Validator validator) {
+    public RegisterView(UserService users, Validator validator, IpRateLimitFilter limiter) {
         setSizeFull();
         setAlignItems(FlexComponent.Alignment.CENTER);
         setJustifyContentMode(FlexComponent.JustifyContentMode.CENTER);
@@ -56,6 +58,10 @@ public class RegisterView extends VerticalLayout {
             Set<ConstraintViolation<RegisterRequest>> violations = validator.validate(request);
             if (!violations.isEmpty()) {
                 error(violations.iterator().next().getMessage());
+                return;
+            }
+            if (!limiter.tryAcquire(VaadinRequest.getCurrent().getRemoteAddr())) {
+                error("Muitas tentativas. Aguarde um minuto.");
                 return;
             }
             try {
