@@ -12,8 +12,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /** Refresh token com rotação, logout e detecção de reuso. */
 class RefreshTokenTest extends IntegrationTestBase {
@@ -43,23 +43,23 @@ class RefreshTokenTest extends IntegrationTestBase {
     void refreshEmiteNovoParDeTokensEOAccessTokenFunciona() throws Exception {
         JsonNode first = loginTokens();
 
-        String body = refresh(first.get("refresh_token").asText())
+        String body = refresh(first.get("refresh_token").asString())
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         JsonNode second = mapper.readTree(body);
 
-        mvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + second.get("access_token").asText()))
+        mvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + second.get("access_token").asString()))
                 .andExpect(status().isOk());
-        org.assertj.core.api.Assertions.assertThat(second.get("refresh_token").asText())
-                .isNotEqualTo(first.get("refresh_token").asText());
+        org.assertj.core.api.Assertions.assertThat(second.get("refresh_token").asString())
+                .isNotEqualTo(first.get("refresh_token").asString());
     }
 
     @Test
     void refreshTokenUsadoNaoPodeSerReutilizadoEDerrubaAFamilia() throws Exception {
         JsonNode first = loginTokens();
-        String used = first.get("refresh_token").asText();
+        String used = first.get("refresh_token").asString();
         String rotated = mapper.readTree(refresh(used).andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString()).get("refresh_token").asText();
+                .andReturn().getResponse().getContentAsString()).get("refresh_token").asString();
 
         refresh(used).andExpect(status().isUnauthorized());      // reuso detectado
         refresh(rotated).andExpect(status().isUnauthorized());   // o token novo também foi revogado
@@ -68,7 +68,7 @@ class RefreshTokenTest extends IntegrationTestBase {
     @Test
     void logoutRevogaORefreshToken() throws Exception {
         JsonNode tokens = loginTokens();
-        String refresh = tokens.get("refresh_token").asText();
+        String refresh = tokens.get("refresh_token").asString();
 
         mvc.perform(post("/api/v1/auth/logout").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"refresh_token\":\"" + refresh + "\"}")).andExpect(status().isNoContent());
