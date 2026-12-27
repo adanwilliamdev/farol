@@ -1,6 +1,7 @@
 package com.farol;
 
-import com.vaadin.flow.theme.Theme;
+import com.vaadin.flow.component.dependency.StyleSheet;
+import com.vaadin.flow.theme.lumo.Lumo;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
@@ -13,7 +14,8 @@ import com.vaadin.flow.component.page.Push;
 @ConfigurationPropertiesScan
 @EnableScheduling
 @Push
-@Theme("farol")
+@StyleSheet(Lumo.STYLESHEET)
+@StyleSheet("styles.css")
 public class FarolApplication implements AppShellConfigurator {
 
     public static void main(String[] args) {
