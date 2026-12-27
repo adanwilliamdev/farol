@@ -28,7 +28,8 @@ public record MonitorResponse(
         String expectedKeyword,
         int recoveryThreshold,
         Instant maintenanceUntil,
-        Instant sslExpiresAt) {
+        Instant sslExpiresAt,
+        Instant maintenanceFrom) {
 
     public static MonitorResponse from(Monitor m) {
         return new MonitorResponse(m.getId(), m.getUserId(), m.getName(), m.getUrl(),
@@ -36,6 +37,6 @@ public record MonitorResponse(
                 m.getFailureThreshold(), m.getNotifyWebhookUrl(), m.getNotifyEmail(), m.getCreatedAt(),
                 m.getConsecutiveFailures(), m.getConsecutiveSuccesses(), m.getLastStatus(),
                 m.getLastCheckedAt(), m.status(), m.getHttpMethod(), m.getExpectedKeyword(),
-                m.getRecoveryThreshold(), m.getMaintenanceUntil(), m.getSslExpiresAt());
+                m.getRecoveryThreshold(), m.getMaintenanceUntil(), m.getSslExpiresAt(), m.getMaintenanceFrom());
     }
 }
