@@ -19,7 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 /** Página de status pública (opt-in) e "verificar agora". */
 class StatusPageIntegrationTest extends IntegrationTestBase {
@@ -37,7 +37,7 @@ class StatusPageIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isCreated());
         String body = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(creds))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        return mapper.readTree(body).get("access_token").asText();
+        return mapper.readTree(body).get("access_token").asString();
     }
 
     private String createMonitor(String token, String name) throws Exception {
@@ -45,7 +45,7 @@ class StatusPageIntegrationTest extends IntegrationTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"" + name + "\",\"url\":\"https://example.com/segredo-interno\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        return mapper.readTree(body).get("id").asText();
+        return mapper.readTree(body).get("id").asString();
     }
 
     private static String slug() {
