@@ -47,9 +47,6 @@ public class IncidentNotifier {
     /** Primeira tentativa de entrega (chamada logo após a checagem que mudou o estado). */
     public void deliver(EventKind kind, UUID incidentId, String name, String url,
                         String webhookUrl, String email, String cause) {
-        if (incidentId != null) {
-            incidents.registerAttempt(incidentId, Instant.now());
-        }
         send(kind, incidentId, name, url, webhookUrl, email, cause);
     }
 
