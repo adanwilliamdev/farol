@@ -51,6 +51,24 @@ public class Incident {
     @Column(name = "email_sent", nullable = false)
     private boolean emailSent;
 
+    /** Preenchido quando alguém da equipe confirma que está tratando o incidente. */
+    @Column(name = "acknowledged_at")
+    private Instant acknowledgedAt;
+
+    public Instant getAcknowledgedAt() { return acknowledgedAt; }
+
+    public void acknowledge(Instant when) {
+        if (acknowledgedAt == null) {
+            acknowledgedAt = when;
+        }
+    }
+
+    /** Reserva a primeira entrega na mesma transação, para o reenvio não duplicar o alerta. */
+    public void claimFirstAttempt(Instant when) {
+        notifyAttempts = 1;
+        lastNotifyAttemptAt = when;
+    }
+
     public boolean isWebhookSent() { return webhookSent; }
     public boolean isEmailSent() { return emailSent; }
 
