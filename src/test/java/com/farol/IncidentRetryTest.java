@@ -16,7 +16,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.farol.domain.Incident;
 import com.farol.dto.MonitorRequest;
@@ -39,7 +39,7 @@ class IncidentRetryTest extends IntegrationTestBase {
     @Autowired IncidentNotifier notifier;
     @Autowired IncidentRepository incidents;
 
-    @MockBean NotificationService notifications;
+    @MockitoBean NotificationService notifications;
 
     private UUID userId;
 
