@@ -1,5 +1,7 @@
 package com.farol.ui;
 
+import com.vaadin.flow.server.VaadinRequest;
+import com.farol.config.IpRateLimitFilter;
 import java.util.List;
 
 import com.farol.service.ApiException;
@@ -23,8 +25,10 @@ import com.vaadin.flow.server.auth.AnonymousAllowed;
 public class ResetPasswordView extends VerticalLayout implements BeforeEnterObserver {
 
     private final PasswordResetService service;
+    private final IpRateLimitFilter limiter;
 
-    public ResetPasswordView(PasswordResetService service) {
+    public ResetPasswordView(PasswordResetService service, IpRateLimitFilter limiter) {
+        this.limiter = limiter;
         this.service = service;
         setAlignItems(Alignment.CENTER);
     }
@@ -39,12 +43,20 @@ public class ResetPasswordView extends VerticalLayout implements BeforeEnterObse
         if (token.isBlank()) {
             EmailField email = new EmailField("E-mail da conta");
             add(email, new Button("Enviar link", e -> {
+                if (!limiter.tryAcquire(VaadinRequest.getCurrent().getRemoteAddr())) {
+                    message.setText("Muitas tentativas. Aguarde um minuto.");
+                    return;
+                }
                 service.request(email.getValue());
                 message.setText("Se houver uma conta com este e-mail, o link será enviado.");
             }));
         } else {
             PasswordField password = new PasswordField("Nova senha");
             add(password, new Button("Salvar", e -> {
+                if (!limiter.tryAcquire(VaadinRequest.getCurrent().getRemoteAddr())) {
+                    message.setText("Muitas tentativas. Aguarde um minuto.");
+                    return;
+                }
                 try {
                     service.reset(token, password.getValue());
                     message.setText("Senha alterada. Você já pode entrar.");
