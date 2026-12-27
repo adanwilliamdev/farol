@@ -1,5 +1,5 @@
 # --- build (inclui o build de produção do frontend Vaadin) ---
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM maven:3.10.2-eclipse-temurin-27 AS build
 WORKDIR /workspace
 # o Node.js que o Vaadin 25 baixa precisa da libatomic
 RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && rm -rf /var/lib/apt/lists/*
