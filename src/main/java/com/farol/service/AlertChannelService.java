@@ -115,17 +115,21 @@ public class AlertChannelService {
     }
 
     private void send(Delivery d) {
+        boolean isEmail = "EMAIL".equals(d.type());
+        String email = isEmail ? confirmations.allowed(d.userId(), d.target()) : null;
+        if (isEmail && email == null) {
+            // ainda não confirmado: adia sem gastar uma das tentativas
+            jdbc.update("update channel_deliveries set next_attempt_at = now() + interval '1 minute' "
+                    + "where incident_id = ? and channel_id = ? and kind = ? and sent_at is null",
+                    d.incidentId(), d.channelId(), d.kind());
+            return;
+        }
         // reivindica e já agenda o próximo reenvio (2, 4, 8, 16 min)
         if (jdbc.update("update channel_deliveries set attempts = attempts + 1, "
                 + "next_attempt_at = now() + interval '1 minute' * power(2, attempts + 1) "
                 + "where incident_id = ? and channel_id = ? and kind = ? and sent_at is null "
                 + "and next_attempt_at <= now()", d.incidentId(), d.channelId(), d.kind()) == 0) {
             return;
-        }
-        boolean isEmail = "EMAIL".equals(d.type());
-        String email = isEmail ? confirmations.allowed(d.userId(), d.target()) : null;
-        if (isEmail && email == null) {
-            return; // ainda não confirmado: tenta de novo depois
         }
         var kind = NotificationService.EventKind.valueOf(d.kind());
         if (notifications.notify(kind, d.monitorName(), d.url(), isEmail ? null : d.target(), email,
