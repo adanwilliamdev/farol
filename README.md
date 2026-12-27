@@ -1,122 +1,128 @@
 # Farol
 
-**Monitoramento de disponibilidade para sites e APIs HTTP.** O Farol verifica seus endpoints, abre incidentes quando algo cai, avisa sua equipe e publica uma página de status para seus clientes.
+**Monitoramento de disponibilidade para sites, APIs e serviços.** O Farol verifica seus alvos, abre incidentes quando algo falha, avisa a equipe e publica uma página de status para seus clientes.
 
-`Java 21` `Spring Boot 4.2` `Vaadin 25` `PostgreSQL` `Docker`
+![Java](https://img.shields.io/badge/Java-21-007396) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F) ![Vaadin](https://img.shields.io/badge/Vaadin-25-00B4F0) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1) ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED)
 
 ## Sumário
 
-[Telas](#telas) · [Recursos](#recursos) · [Início rápido](#início-rápido) · [Como executar](#como-executar) · [Configuração](#configuração) · [API REST](#api-rest) · [Segurança](#segurança)
+[Telas](#telas) · [Recursos](#recursos) · [Início rápido](#início-rápido) · [Desenvolvimento](#desenvolvimento) · [Arquitetura](#arquitetura) · [Configuração](#configuração) · [API REST](#api-rest) · [Segurança](#segurança) · [Operação](#operação)
 
 ## Telas
 
 ### Página de status pública
 
-![Página de status pública do Farol, com dados de demonstração](docs/telas/status-publico.png)
+| Tema claro | Tema escuro |
+|---|---|
+| ![Página de status no tema claro](docs/telas/status-publico.png) | ![Página de status no tema escuro](docs/telas/status-publico-escuro.png) |
 
-Para gerar as capturas do painel, login e cadastro, suba a aplicação e rode:
+<sub>Dados de demonstração.</sub>
 
-```bash
-pip install playwright && playwright install chromium
-python scripts/capturar_telas.py http://localhost:8080
-```
-
-Depois adicione ao README as imagens salvas em `docs/telas/`.
+<!-- telas-app:inicio -->
+<!-- telas-app:fim -->
 
 ## Recursos
 
 | Área | O que o Farol faz |
 |---|---|
-| Monitoramento | Porta TCP (`tcp://host:porta`), GET ou HEAD, status esperado, palavra-chave, intervalo e timeout por monitor, checagem imediata |
-| Incidentes | Abertura após falhas consecutivas e resolução automática |
-| Alertas | E-mail confirmado pelo destinatário e webhook (Slack, Discord, Telegram ou JSON), com reenvio por canal |
-| Certificado SSL | Alerta quando faltam 30, 7 e 1 dia para expirar |
+| Monitoramento | HTTP(S), TCP, DNS e heartbeat (cron jobs), com intervalo e timeout por monitor e checagem imediata |
+| Verificação HTTP | GET ou HEAD, status esperado e palavra-chave no corpo |
+| Incidentes | Abertura após falhas consecutivas, confirmação ("Estou vendo") e resolução automática |
+| Manutenção | Imediata ou agendada, sem abertura de incidentes no período |
+| Alertas | E-mail e webhook (Slack, Discord, Telegram ou JSON), com reenvio automático |
+| Certificado SSL | Aviso quando faltam 30, 7 e 1 dia para expirar |
 | Indicadores | Uptime, latência média, p95 e histórico |
 | Status público | Opcional, sem expor URLs nem causas técnicas |
-| Operação | Várias instâncias, métricas Prometheus e verificação de saúde |
+| Conta | Cadastro, login e redefinição de senha (exige SMTP) |
+
+### Tipos de monitor
+
+| Tipo | Formato da URL |
+|---|---|
+| HTTP(S) | `https://exemplo.com/health` |
+| TCP | `tcp://host:porta` |
+| DNS | `dns://exemplo.com` |
+| Heartbeat | `heartbeat://backup?period=86400` (60 s a 30 dias) |
+
+No heartbeat, o seu job chama `GET` ou `POST /api/v1/public/heartbeat/{token}` ao rodar; o silêncio além do período é tratado como falha. O caminho secreto aparece nos detalhes do monitor.
 
 ## Início rápido
+
+Requisitos: Docker com Docker Compose.
 
 ```bash
 cp infra/.env.example infra/.env   # preencha POSTGRES_PASSWORD e SECRET_KEY
 docker compose -f infra/docker-compose.yml --profile app up --build
 ```
 
-Acesse http://localhost:8080. Em produção, defina `PUBLIC_URL` para que os links de confirmação de e-mail funcionem.
+Acesse **http://localhost:8080**, crie sua conta e cadastre o primeiro monitor. Em produção, defina `PUBLIC_URL` para que os links enviados por e-mail funcionem.
 
-## Stack e arquitetura
+## Desenvolvimento
 
-Aplicação única em Java: interface Vaadin, API REST com JWT, agendador com threads virtuais e PostgreSQL com migrations Flyway. O código está em `src/main/java/com/farol`, dividido em `ui`, `api`, `service`, `repository`, `domain`, `dto` e `config`.
-
-## Como executar
-
-### Pré-requisitos
-
-- JDK 21 ou superior
-- Maven 3.9+
-- Docker e Docker Compose
-
-### 1. Iniciar o banco de dados
+Requisitos: JDK 21+, Maven 3.9+ e Docker.
 
 ```bash
 docker compose -f infra/docker-compose.yml up -d db
-```
-
-### 2. Executar a aplicação
-
-Para desenvolvimento local use o profile `dev` (traz uma chave JWT e senha de banco *somente de desenvolvimento*):
-
-```bash
 mvn spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
-> Sem o profile `dev`, a aplicação **recusa subir** se `SECRET_KEY` ou `DATABASE_PASSWORD` estiverem ausentes ou com valores de exemplo.
-
-### 3. Acessar o sistema
-
-Abra no navegador:
-
-**http://localhost:8080**
-
-Crie sua conta e cadastre o primeiro endpoint para iniciar o monitoramento.
+O profile `dev` traz uma chave JWT e uma senha de banco **somente para desenvolvimento** e habilita o Swagger. O compose ainda exige `infra/.env` preenchido; para usar a senha padrão do `dev`, defina `POSTGRES_PASSWORD=uptime_secret`.
 
 ### Build de produção
 
 ```bash
 mvn -Pproduction clean package
-```
-
-Executar o JAR (defina `SECRET_KEY` e `DATABASE_PASSWORD`):
-
-```bash
 SECRET_KEY="$(openssl rand -base64 48)" DATABASE_PASSWORD=... java -jar target/farol-2.0.0.jar
 ```
 
-### Executar com Docker
+Guarde a `SECRET_KEY` e reutilize o mesmo valor a cada reinício e em todas as instâncias.
 
-Copie `infra/.env.example` para `infra/.env` e preencha `POSTGRES_PASSWORD` e `SECRET_KEY` (o compose não sobe sem eles).
-
-```bash
-docker compose -f infra/docker-compose.yml --profile app up --build
-```
-
-### Executar testes
+### Testes
 
 ```bash
-mvn test
+mvn test      # testes (integração com PostgreSQL via Testcontainers; exige Docker)
+mvn verify    # inclui cobertura em target/site/jacoco/index.html
 ```
-
-Os testes de integração sobem um PostgreSQL real via Testcontainers, então precisam de **Docker** em execução.
 
 > Se aparecer `client version 1.32 is too old` (Docker Engine 29+), crie `~/.docker-java.properties` (no Windows: `%USERPROFILE%\.docker-java.properties`) com a linha `api.version=1.44`.
 
+### Atualizar as capturas de tela
+
+Com a aplicação rodando localmente:
+
 ```bash
-# (cobertura: target/site/jacoco/index.html após `mvn verify`)
+pip install playwright && playwright install chromium
+python scripts/capturar_telas.py http://localhost:8080
 ```
+
+O script salva login, cadastro e painel em `docs/telas/` e os insere na seção [Telas](#telas). Ele cria uma conta de demonstração, portanto use apenas em ambiente local.
+
+## Arquitetura
+
+Aplicação única em Java: interface Vaadin, API REST com JWT, agendador com threads virtuais e PostgreSQL com migrations Flyway. O código está em `src/main/java/com/farol`:
+
+| Pacote | Responsabilidade |
+|---|---|
+| `ui` | Telas Vaadin |
+| `api` | Controllers REST |
+| `service` | Checagens, incidentes, alertas e regras de negócio |
+| `repository` / `domain` | Persistência e entidades |
+| `dto` / `config` | Contratos da API e configuração |
+
+### Fluxo de monitoramento
+
+1. O scheduler seleciona os monitores com intervalo vencido.
+2. O `MonitorCheckRunner` executa as checagens em threads virtuais.
+3. O `CheckRecorder` grava o resultado em uma transação.
+4. Ao atingir `failure_threshold` falhas consecutivas (padrão 2), abre um incidente e dispara os alertas.
+5. Após `recovery-threshold` sucessos seguidos (padrão 1), o incidente é resolvido.
+6. Os dashboards conectados são atualizados em tempo real.
+
+Alertas que falham são reenviados com backoff de 2 a 30 minutos, até 5 tentativas.
 
 ## Configuração
 
-A aplicação utiliza variáveis de ambiente para configuração:
+Toda a configuração é feita por variáveis de ambiente.
 
 | Variável | Padrão | Descrição |
 |---|---|---|
@@ -129,7 +135,7 @@ A aplicação utiliza variáveis de ambiente para configuração:
 | `REFRESH_TOKEN_EXPIRE_DAYS` | `14` | Validade do refresh token |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `15` | Validade do access token (JWT) |
 | `EVENTS_PG_NOTIFY_ENABLED` | `true` | Difunde eventos do dashboard entre instâncias |
-| `AUTH_REQUESTS_PER_MINUTE` | `20` | POSTs por IP/minuto em login e cadastro (`0` = sem limite) |
+| `AUTH_REQUESTS_PER_MINUTE` | `20` | POSTs por IP/minuto nas rotas de autenticação (`0` = sem limite) |
 | `SCHEDULER_TICK_SECONDS` | `5` | Intervalo de execução do scheduler |
 | `MAX_CONCURRENT_CHECKS` | `100` | Checagens simultâneas por instância |
 | `FORWARD_HEADERS_STRATEGY` | `none` | `web-server` somente atrás de proxy reverso confiável |
@@ -147,116 +153,72 @@ A aplicação utiliza variáveis de ambiente para configuração:
 | `LOGIN_MAX_FAILURES` | `5` | Falhas de login antes do bloqueio temporário |
 | `LOGIN_LOCK_MINUTES` | `15` | Duração do bloqueio e da janela de contagem |
 
-> **Segurança:** configure uma chave JWT forte e exclusiva em ambientes de produção. Nunca utilize credenciais padrão em ambientes públicos.
+| `SWAGGER_ENABLED` | `false` | Habilita o Swagger UI fora do profile `dev` |
+| `SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE` | — | `true` para usar STARTTLS no SMTP |
 
-## Tipos de monitor e operação
-
-| Recurso | Como usar |
-|---|---|
-| DNS | URL `dns://exemplo.com` |
-| Heartbeat (cron jobs) | URL `heartbeat://backup?period=86400`; o caminho secreto aparece nos detalhes do monitor |
-| Manutenção agendada | Nos detalhes do monitor ou `POST /api/v1/monitors/{id}/maintenance/schedule?from=…&until=…` |
-| Confirmar incidente | Botão "Estou vendo" ou `POST /api/v1/monitors/{id}/incidents/{incidentId}/ack` |
+> **Docker Compose:** o `docker-compose.yml` repassa à aplicação apenas parte das variáveis (banco, `SECRET_KEY`, `PUBLIC_URL`, `FORWARD_HEADERS_STRATEGY` e `MAX_CONCURRENT_CHECKS`). Para usar as demais, como SMTP, retenção ou limites, adicione-as em `services.app.environment`. Definir somente em `infra/.env` não basta.
 
 ## API REST
 
-Canais de alerta: `GET`/`POST /api/v1/channels` (`{"name","type":"EMAIL|WEBHOOK","target"}`), `DELETE /api/v1/channels/{id}` e `PUT /api/v1/monitors/{id}/channels` (`{"channel_ids":[...]}`). E-mails precisam ser confirmados.
-
-Documentação interativa em `/swagger-ui.html` (ligada no profile `dev`; fora dele, `SWAGGER_ENABLED=true`).
-
-A aplicação disponibiliza endpoints REST versionados em `/api/v1`.
+Endpoints em `/api/v1`. A documentação interativa fica em `/swagger-ui.html`. Nas rotas protegidas, envie `Authorization: Bearer <access_token>`, obtido no login.
 
 ### Autenticação
 
 | Método | Endpoint | Descrição |
 |---|---|---|
-| POST | `/api/v1/auth/register` | Cadastro de usuário |
-| POST | `/api/v1/auth/login` | Autenticação e geração de token |
-| POST | `/api/v1/auth/forgot-password` | Envia link de redefinição (exige SMTP) |
-| POST | `/api/v1/auth/reset-password` | Define nova senha: `{"token","password"}` |
-| GET | `/api/v1/auth/me` | Consultar usuário autenticado |
+| POST | `/auth/register` | Cadastro |
+| POST | `/auth/login` | Retorna os tokens |
+| POST | `/auth/refresh` | Troca o refresh token por um novo par |
+| POST | `/auth/logout` | Revoga o refresh token |
+| POST | `/auth/forgot-password` | Envia link de redefinição (exige SMTP) |
+| POST | `/auth/reset-password` | Define nova senha: `{"token","password"}` |
+| GET | `/auth/me` | Usuário autenticado |
 
 ### Monitores
 
 | Método | Endpoint | Descrição |
 |---|---|---|
-| GET | `/api/v1/monitors` | Listar monitores |
-| POST | `/api/v1/monitors` | Criar monitor |
-| PATCH | `/api/v1/monitors/{id}` | Atualizar configurações |
-| POST | `/api/v1/monitors/{id}/check` | Agendar checagem imediata (202; 409 se pausado; 429 se checado há < 10 s) |
-| DELETE | `/api/v1/monitors/{id}` | Remover monitor |
-| POST | `/api/v1/monitors/{id}/recovery-threshold?value=2` | Sucessos seguidos para resolver incidente (1 a 10; padrão 1) |
-| POST | `/api/v1/monitors/{id}/maintenance?minutes=60` | Não abre incidentes no período (0 encerra; máx. 7 dias) |
+| GET / POST | `/monitors` | Lista ou cria |
+| PATCH / DELETE | `/monitors/{id}` | Atualiza ou remove |
+| POST | `/monitors/{id}/check` | Agenda checagem imediata (202; 409 se pausado; 429 se checado há menos de 10 s) |
+| POST | `/monitors/{id}/recovery-threshold?value=2` | Sucessos para resolver incidente (1 a 10) |
+| POST | `/monitors/{id}/maintenance?minutes=60` | Manutenção imediata (0 encerra; máx. 7 dias) |
+| POST | `/monitors/{id}/maintenance/schedule?from=…&until=…` | Agenda manutenção |
+| GET | `/monitors/{id}/heartbeat` | Dados do heartbeat |
+| GET | `/monitors/{id}/logs` | Verificações recentes |
+| GET | `/monitors/{id}/uptime` | Disponibilidade e latência |
+| GET | `/monitors/{id}/history` | Histórico agregado |
+| GET | `/monitors/{id}/incidents` | Incidentes |
+| POST | `/monitors/{id}/incidents/{incidentId}/ack` | Confirma incidente |
 
-### Histórico e incidentes
-
-| Método | Endpoint | Descrição |
-|---|---|---|
-| GET | `/api/v1/monitors/{id}/logs` | Consultar verificações recentes |
-| GET | `/api/v1/monitors/{id}/uptime` | Consultar disponibilidade e latência |
-| GET | `/api/v1/monitors/{id}/history` | Consultar histórico agregado |
-| GET | `/api/v1/monitors/{id}/incidents` | Consultar incidentes |
-
-### Autenticação (tokens)
+### Canais de alerta
 
 | Método | Endpoint | Descrição |
 |---|---|---|
-| POST | `/api/v1/auth/refresh` | Troca o refresh token por um novo par (rotação) |
-| POST | `/api/v1/auth/logout` | Revoga o refresh token |
+| GET / POST | `/channels` | Lista ou cria: `{"name","type":"EMAIL\|WEBHOOK","target"}` |
+| DELETE | `/channels/{id}` | Remove |
+| PUT | `/monitors/{id}/channels` | Associa canais: `{"channel_ids":[...]}` |
 
-### Página de status pública
+Destinatários de e-mail precisam confirmar o endereço.
+
+### Página de status
 
 | Método | Endpoint | Descrição |
 |---|---|---|
-| GET | `/api/v1/status-page` | Configuração atual (autenticado) |
-| PUT | `/api/v1/status-page` | Ativa/atualiza: `{"slug","title","monitor_ids":[...]}` (409 se o endereço já existe) |
-| DELETE | `/api/v1/status-page` | Desativa e torna todos os monitores privados |
-| GET | `/api/v1/public/status/{slug}` | Visão pública em JSON (**sem login**) |
-| GET | `/status/{slug}` | Visão pública em HTML (**sem login**) |
+| GET | `/status-page` | Configuração atual |
+| PUT | `/status-page` | Ativa ou atualiza (409 se o endereço já existe) |
+| DELETE | `/status-page` | Desativa e torna os monitores privados |
+| GET | `/public/status/{slug}` | JSON público, sem login |
 
-Exemplo: `curl -X PUT /api/v1/status-page -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"slug":"acme","title":"Acme","monitor_ids":["<id>"]}'`
+A versão HTML fica em `/status/{slug}` (fora de `/api/v1`).
 
-A visão pública só inclui nome, estado, uptime (30 dias), latência média e duração dos incidentes. URL monitorada, webhook, e-mail e a causa técnica dos incidentes **não** são expostos. Respostas têm `Cache-Control: public, max-age=30`.
-
-### Observabilidade
-
-| Endpoint | Descrição |
-|---|---|
-| `:8081/health` | Verificação de saúde da aplicação |
-| `:8081/metrics` | Métricas para Prometheus |
-
-**Autenticação da API:**
-
-O login retorna um `access_token`, utilizado nas requisições protegidas:
-
-```http
-Authorization: Bearer <access_token>
+```bash
+curl -X PUT http://localhost:8080/api/v1/status-page \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"slug":"acme","title":"Acme","monitor_ids":["<id>"]}'
 ```
 
-## Detecção e gerenciamento de incidentes
-
-O mecanismo de monitoramento utiliza verificações automatizadas e um sistema de tolerância a falhas para evitar notificações causadas por instabilidades momentâneas.
-
-**Fluxo de monitoramento:**
-
-1. O scheduler identifica os monitores cujo intervalo individual de execução venceu.
-2. O `MonitorCheckRunner` executa a requisição HTTP utilizando threads virtuais.
-3. O resultado da verificação é persistido pelo `CheckRecorder`, dentro de uma transação.
-4. O monitor é considerado indisponível somente após atingir o limite configurado de falhas consecutivas (`failure_threshold`).
-5. Ao confirmar uma queda, o sistema abre automaticamente um incidente e dispara as notificações configuradas.
-6. Quando uma nova verificação retorna sucesso, o monitor volta ao estado operacional e o incidente é resolvido automaticamente.
-7. Os eventos são publicados para atualizar os dashboards conectados em tempo real.
-
-## Indicadores de monitoramento
-
-O sistema acompanha indicadores importantes para análise de disponibilidade e desempenho:
-
-- **Uptime:** percentual de disponibilidade de cada endpoint.
-- **Latência média:** tempo médio de resposta das verificações.
-- **P95:** percentil 95 da latência.
-- **Método e palavra-chave:** `http_method` (`GET`/`HEAD`) e `expected_keyword` (o corpo, até 1 MiB, precisa conter o texto; exige `GET`).
-- **Notificações:** webhook em formato nativo para Slack, Discord e Telegram (JSON genérico nos demais) e e-mail. Alertas que falham são reenviados (backoff de 2 a 30 min, até 5 tentativas).
-- **Status HTTP:** comparação entre o código recebido com o esperado para o monitor. Se o esperado for 3xx, o redirect não é seguido.
+A visão pública inclui nome, estado, uptime de 30 dias, latência média (no JSON) e duração dos incidentes. URL monitorada, webhook, e-mail e causa técnica **não** são expostos. As respostas usam `Cache-Control: public, max-age=30`.
 
 ## Segurança
 
@@ -264,14 +226,19 @@ O sistema acompanha indicadores importantes para análise de disponibilidade e d
 - **Força bruta:** após `LOGIN_MAX_FAILURES` falhas, o e-mail fica bloqueado por `LOGIN_LOCK_MINUTES` (HTTP 429 na API). O contador é em memória, por instância.
 - **Limites por conta:** `MAX_MONITORS_PER_USER` evita abuso de recursos.
 - **Segredos:** `SECRET_KEY` e a senha do banco são obrigatórias; fora dos profiles `dev`/`test` a aplicação **falha na inicialização** se estiverem ausentes, fracas ou com valor de exemplo (veja `infra/.env.example`). O Postgres do `docker-compose` escuta apenas em `127.0.0.1`.
-- **Rate limit por IP:** `AUTH_REQUESTS_PER_MINUTE` limita login e cadastro por IP (HTTP 429). Atrás de proxy reverso, configure `FORWARD_HEADERS_STRATEGY=web-server` para enxergar o IP real.
-- **JWT:** os tokens carregam e validam `iss` (`JWT_ISSUER`). Refresh token com rotação e revogação: veja abaixo.
+- **Rate limit por IP:** `AUTH_REQUESTS_PER_MINUTE` limita, por IP, os POSTs de login, cadastro, refresh e redefinição de senha (HTTP 429). Atrás de proxy reverso, configure `FORWARD_HEADERS_STRATEGY=web-server` para enxergar o IP real.
+- **JWT:** os tokens carregam e validam `iss` (`JWT_ISSUER`). Refresh token com rotação e revogação: veja o último item.
 - **Página de status pública:** é opt-in (nada é público por padrão), o texto do usuário é escapado no HTML, a resposta usa CSP restritiva e `noindex`, e endereço inexistente e desativado retornam o mesmo 404. As rotas públicas **não têm rate limit por IP** na aplicação: em produção, deixe um CDN/proxy reverso à frente (o cache de 30 s ajuda).
 - **`/health` e `/metrics`** ficam em porta separada (`MANAGEMENT_PORT`, padrão 8081), que o compose não publica. Aponte o Prometheus para essa porta pela rede interna.
 - **Várias instâncias:** o agendamento é feito no banco (`next_check_at` + `FOR UPDATE SKIP LOCKED`), o reenvio de alertas usa reivindicação atômica e o dashboard recebe eventos de todas as instâncias via PostgreSQL `LISTEN/NOTIFY`. Ainda são **por instância** (em memória): o limite de tentativas de login e o rate limit por IP.
 - **Anti-SSRF / DNS rebinding:** as checagens e webhooks usam um cliente HTTP cujo resolvedor DNS valida todos os IPs e conecta exatamente neles (sem segunda resolução). Redirects são revalidados a cada salto.
 - **Refresh token:** `POST /api/v1/auth/refresh` troca um refresh token por um novo par (rotação); reapresentar um token já usado revoga todos os tokens do usuário. `POST /api/v1/auth/logout` revoga o token. O access token (JWT, 15 min por padrão) segue stateless: a revogação vale a partir do próximo refresh.
 
-## Retenção de dados
+## Operação
 
-Uma rotina diária (03:17) remove, em lotes de 5.000 linhas, as checagens com mais de `RETENTION_DAYS` dias. Consultas de uptime com janela maior que a retenção refletem apenas o período mantido.
+| Endpoint | Descrição |
+|---|---|
+| `:8081/health` | Verificação de saúde |
+| `:8081/metrics` | Métricas Prometheus |
+
+**Retenção:** uma rotina diária (03:17) remove, em lotes de 5.000 linhas, as checagens com mais de `RETENTION_DAYS` dias. Consultas de uptime com janela maior refletem apenas o período mantido.
