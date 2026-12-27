@@ -53,6 +53,18 @@ public final class UrlGuard {
 
     /** Alvo de monitor: http(s):// ou tcp://host:porta. Webhooks continuam usando checkSyntax. */
     public void checkTarget(String url) {
+        if (url != null && url.startsWith("dns://")) {
+            checkSyntax("http://" + url.trim().substring("dns://".length()));
+            return;
+        }
+        if (url != null && url.startsWith(Heartbeats.SCHEME)) {
+            try {
+                Heartbeats.period(url.trim());
+            } catch (IllegalArgumentException e) {
+                throw new UnsafeUrlException("Endereço de heartbeat inválido");
+            }
+            return; // não há conexão de saída
+        }
         if (url == null || !url.startsWith("tcp://")) {
             checkSyntax(url);
             return;
