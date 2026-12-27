@@ -15,6 +15,23 @@ OUT = pathlib.Path(__file__).resolve().parent.parent / "docs" / "telas"
 MONITORES = [("Site principal", "https://example.com"), ("DNS", "dns://example.com")]
 
 
+def atualizar_readme():
+    """Insere as capturas geradas entre os marcadores do README."""
+    readme = OUT.parent.parent / "README.md"
+    inicio, fim = "<!-- telas-app:inicio -->", "<!-- telas-app:fim -->"
+    texto = readme.read_text(encoding="utf-8")
+    if inicio not in texto or fim not in texto:
+        print("Marcadores não encontrados no README; nada foi inserido.")
+        return
+    bloco = "".join(
+        f"### {titulo}\n\n![{titulo}](docs/telas/{nome}.png)\n\n"
+        for nome, titulo in (("painel", "Painel"), ("login", "Login"), ("cadastro", "Cadastro"))
+    )
+    antes, resto = texto.split(inicio, 1)
+    depois = resto.split(fim, 1)[1]
+    readme.write_text(f"{antes}{inicio}\n{bloco}{fim}{depois}", encoding="utf-8")
+
+
 def ok(response):
     if not response.ok:
         sys.exit(f"Falha em {response.url}: {response.status} {response.text()}")
@@ -50,6 +67,7 @@ def main():
         page.wait_for_timeout(15_000)  # espera a primeira checagem
         page.screenshot(path=OUT / "painel.png", full_page=True)
         browser.close()
+    atualizar_readme()
     print(f"Capturas salvas em {OUT}")
 
 
