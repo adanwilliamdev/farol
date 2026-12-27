@@ -1,5 +1,7 @@
 package com.farol.repository;
 
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.jpa.repository.Modifying;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
 import java.time.Instant;
@@ -38,6 +40,14 @@ public interface MonitorRepository extends JpaRepository<Monitor, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select m from Monitor m where m.id = :id")
     Optional<Monitor> lockById(@Param("id") UUID id);
+
+    /** Registra o sinal; se o monitor estava fora do ar, antecipa a checagem. */
+    @Transactional
+    @Modifying
+    @Query(value = "update monitors set last_heartbeat_at = now(), "
+            + "next_check_at = case when last_status = false then null else next_check_at end "
+            + "where heartbeat_token = :token and is_active", nativeQuery = true)
+    int registerHeartbeat(@Param("token") String token);
 
     long countByUserId(UUID userId);
 
