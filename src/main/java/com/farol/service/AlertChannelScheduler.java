@@ -8,14 +8,14 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name = "uptime.scheduler.enabled", havingValue = "true", matchIfMissing = true)
 public class AlertChannelScheduler {
 
-    private final AlertChannelService channels;
+    private final BackgroundTask task;
 
     public AlertChannelScheduler(AlertChannelService channels) {
-        this.channels = channels;
+        this.task = new BackgroundTask("alert-channels", channels::dispatch);
     }
 
     @Scheduled(initialDelayString = "PT10S", fixedDelayString = "PT10S")
     public void run() {
-        channels.dispatch();
+        task.trigger();
     }
 }
