@@ -33,6 +33,8 @@ services:
       # Obrigatória (>= 32 caracteres); gere com: openssl rand -base64 48 (veja infra/.env.example)
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
       SECRET_KEY: ${SECRET_KEY:?Defina SECRET_KEY em infra/.env}
+      FORWARD_HEADERS_STRATEGY: ${FORWARD_HEADERS_STRATEGY:-none}
+      MAX_CONCURRENT_CHECKS: ${MAX_CONCURRENT_CHECKS:-100}
     ports:
       # Só a 8080 é publicada. /health e /metrics ficam na 8081 (rede interna do compose).
       - "8080:8080"
