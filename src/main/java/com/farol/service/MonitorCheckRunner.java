@@ -1,5 +1,6 @@
 package com.farol.service;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import org.slf4j.Logger;
@@ -41,7 +42,9 @@ public class MonitorCheckRunner {
             return;
         }
 
-        CheckResult result = httpChecker.check(new CheckSpec(monitor.getUrl(), monitor.getTimeoutSeconds(),
+        CheckResult result = monitor.getUrl().startsWith(Heartbeats.SCHEME)
+                ? Heartbeats.evaluate(monitor, Instant.now())
+                : httpChecker.check(new CheckSpec(monitor.getUrl(), monitor.getTimeoutSeconds(),
                 monitor.getExpectedStatusCode(), monitor.getHttpMethod(), monitor.getExpectedKeyword()));
         log.info("Checagem do monitor {}: {} (status={}, {}ms)", monitor.getName(),
                 result.up() ? "up" : "down", result.statusCode(), Math.round(result.latencyMs()));
