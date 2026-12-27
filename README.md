@@ -2,7 +2,7 @@
 
 **Monitoramento de disponibilidade para sites e APIs HTTP.** O Farol verifica seus endpoints, abre incidentes quando algo cai, avisa sua equipe e publica uma página de status para seus clientes.
 
-`Java 21` `Spring Boot 3.3` `Vaadin 24` `PostgreSQL` `Docker`
+`Java 21` `Spring Boot 4.2` `Vaadin 25` `PostgreSQL` `Docker`
 
 ## Sumário
 
@@ -14,13 +14,14 @@
 
 ![Página de status pública do Farol, com dados de demonstração](docs/telas/status-publico.png)
 
-<!-- Depois de rodar scripts/capturar_telas.py, remova este comentário para exibir:
-### Painel
-![Painel de monitores](docs/telas/painel.png)
-### Login e cadastro
-![Login](docs/telas/login.png)
-![Cadastro](docs/telas/cadastro.png)
--->
+Para gerar as capturas do painel, login e cadastro, suba a aplicação e rode:
+
+```bash
+pip install playwright && playwright install chromium
+python scripts/capturar_telas.py http://localhost:8080
+```
+
+Depois adicione ao README as imagens salvas em `docs/telas/`.
 
 ## Recursos
 
@@ -131,7 +132,7 @@ A aplicação utiliza variáveis de ambiente para configuração:
 | `AUTH_REQUESTS_PER_MINUTE` | `20` | POSTs por IP/minuto em login e cadastro (`0` = sem limite) |
 | `SCHEDULER_TICK_SECONDS` | `5` | Intervalo de execução do scheduler |
 | `MAX_CONCURRENT_CHECKS` | `100` | Checagens simultâneas por instância |
-| `FORWARD_HEADERS_STRATEGY` | `none` | `native` somente atrás de proxy reverso confiável |
+| `FORWARD_HEADERS_STRATEGY` | `none` | `web-server` somente atrás de proxy reverso confiável |
 | `NOTIFY_HTTP_TIMEOUT_SECONDS` | `5` | Timeout das notificações HTTP |
 | `SMTP_FROM` | `farol@localhost` | Endereço remetente |
 | `SPRING_MAIL_HOST` | — | Servidor SMTP |
@@ -263,7 +264,7 @@ O sistema acompanha indicadores importantes para análise de disponibilidade e d
 - **Força bruta:** após `LOGIN_MAX_FAILURES` falhas, o e-mail fica bloqueado por `LOGIN_LOCK_MINUTES` (HTTP 429 na API). O contador é em memória, por instância.
 - **Limites por conta:** `MAX_MONITORS_PER_USER` evita abuso de recursos.
 - **Segredos:** `SECRET_KEY` e a senha do banco são obrigatórias; fora dos profiles `dev`/`test` a aplicação **falha na inicialização** se estiverem ausentes, fracas ou com valor de exemplo (veja `infra/.env.example`). O Postgres do `docker-compose` escuta apenas em `127.0.0.1`.
-- **Rate limit por IP:** `AUTH_REQUESTS_PER_MINUTE` limita login e cadastro por IP (HTTP 429). Atrás de proxy reverso, configure `server.forward-headers-strategy=native` para enxergar o IP real.
+- **Rate limit por IP:** `AUTH_REQUESTS_PER_MINUTE` limita login e cadastro por IP (HTTP 429). Atrás de proxy reverso, configure `FORWARD_HEADERS_STRATEGY=web-server` para enxergar o IP real.
 - **JWT:** os tokens carregam e validam `iss` (`JWT_ISSUER`). Refresh token com rotação e revogação: veja abaixo.
 - **Página de status pública:** é opt-in (nada é público por padrão), o texto do usuário é escapado no HTML, a resposta usa CSP restritiva e `noindex`, e endereço inexistente e desativado retornam o mesmo 404. As rotas públicas **não têm rate limit por IP** na aplicação: em produção, deixe um CDN/proxy reverso à frente (o cache de 30 s ajuda).
 - **`/health` e `/metrics`** ficam em porta separada (`MANAGEMENT_PORT`, padrão 8081), que o compose não publica. Aponte o Prometheus para essa porta pela rede interna.
