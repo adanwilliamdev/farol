@@ -45,7 +45,13 @@ public class SslExpiryMonitor {
         this.confirmations = confirmations;
     }
 
+    private final BackgroundTask task = new BackgroundTask("ssl-expiry", this::run);
+
     @Scheduled(initialDelayString = "PT1M", fixedDelayString = "PT1H")
+    void schedule() {
+        task.trigger();
+    }
+
     public void run() {
         Timestamp stale = Timestamp.from(Instant.now().minus(Duration.ofHours(12)));
         var targets = jdbc.query("select id, user_id, name, url, notify_webhook_url, notify_email, ssl_alert_level "
