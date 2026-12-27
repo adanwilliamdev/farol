@@ -16,8 +16,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 class ApiIntegrationTest extends IntegrationTestBase {
 
@@ -43,7 +43,7 @@ class ApiIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token_type").value("bearer"))
                 .andReturn().getResponse().getContentAsString();
-        return mapper.readTree(body).get("access_token").asText();
+        return mapper.readTree(body).get("access_token").asString();
     }
 
     private String registerAndLogin() throws Exception {
@@ -62,7 +62,7 @@ class ApiIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.is_active").value(true))
                 .andReturn().getResponse().getContentAsString();
         JsonNode node = mapper.readTree(body);
-        return node.get("id").asText();
+        return node.get("id").asString();
     }
 
     @Test
