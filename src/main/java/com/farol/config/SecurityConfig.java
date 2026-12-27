@@ -2,6 +2,7 @@ package com.farol.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -9,10 +10,10 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 
 import com.farol.ui.LoginView;
-import com.vaadin.flow.spring.security.VaadinWebSecurity;
+import com.vaadin.flow.spring.security.VaadinAwareSecurityContextHolderStrategyConfiguration;
+import com.vaadin.flow.spring.security.VaadinSecurityConfigurer;
 
 /**
  * Duas cadeias de segurança:
@@ -23,39 +24,40 @@ import com.vaadin.flow.spring.security.VaadinWebSecurity;
  */
 @EnableWebSecurity
 @Configuration
-public class SecurityConfig extends VaadinWebSecurity {
+@Import(VaadinAwareSecurityContextHolderStrategyConfiguration.class)
+public class SecurityConfig {
 
     @Bean
     @Order(1)
     SecurityFilterChain apiFilterChain(HttpSecurity http) throws Exception {
-        http.securityMatcher(new AntPathRequestMatcher("/api/**"))
+        http.securityMatcher("/api/**")
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
-                        .requestMatchers(new AntPathRequestMatcher("/api/v1/auth/register"),
-                                new AntPathRequestMatcher("/api/v1/auth/login"),
-                                new AntPathRequestMatcher("/api/v1/auth/refresh"),
-                                new AntPathRequestMatcher("/api/v1/auth/logout"),
-                                new AntPathRequestMatcher("/api/v1/auth/forgot-password"),
-                                new AntPathRequestMatcher("/api/v1/auth/reset-password"),
-                                new AntPathRequestMatcher("/api/v1/public/**")).permitAll()
+                        .requestMatchers("/api/v1/auth/register",
+                                "/api/v1/auth/login",
+                                "/api/v1/auth/refresh",
+                                "/api/v1/auth/logout",
+                                "/api/v1/auth/forgot-password",
+                                "/api/v1/auth/reset-password",
+                                "/api/v1/public/**").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()));
         return http.build();
     }
 
-    @Override
-    protected void configure(HttpSecurity http) throws Exception {
+    @Bean
+    SecurityFilterChain uiFilterChain(HttpSecurity http) throws Exception {
         // /health e /metrics ficam na porta de gerenciamento (management.server.port), não nesta cadeia.
         // /status/** é a página de status pública (somente leitura, sem login).
-        http.authorizeHttpRequests(a -> a.requestMatchers(new AntPathRequestMatcher("/health/**"),
-                new AntPathRequestMatcher("/status/**"),
-                new AntPathRequestMatcher("/confirm-email"),
-                new AntPathRequestMatcher("/swagger-ui.html"),
-                new AntPathRequestMatcher("/swagger-ui/**"),
-                new AntPathRequestMatcher("/v3/api-docs/**")).permitAll());
-        http.csrf(c -> c.ignoringRequestMatchers(new AntPathRequestMatcher("/confirm-email")));
-        super.configure(http);
-        setLoginView(http, LoginView.class);
+        http.authorizeHttpRequests(a -> a.requestMatchers("/health/**", "/styles.css", "/lumo/**",
+                "/status/**",
+                "/confirm-email",
+                "/swagger-ui.html",
+                "/swagger-ui/**",
+                "/v3/api-docs/**").permitAll());
+        http.csrf(c -> c.ignoringRequestMatchers("/confirm-email"));
+        http.with(VaadinSecurityConfigurer.vaadin(), c -> c.loginView(LoginView.class));
+        return http.build();
     }
 }
