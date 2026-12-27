@@ -47,8 +47,12 @@ public class CheckRecorder {
             return CheckOutcome.none();
         }
 
-        pingLogs.save(new PingLog(monitorId, result.statusCode(), result.latencyMs(), result.up(),
-                result.errorMessage()));
+        PingLog entry = new PingLog(monitorId, result.statusCode(), result.latencyMs(), result.up(),
+                result.errorMessage());
+        if (monitor.inMaintenance(Instant.now())) {
+            entry.markMaintenance(); // fica no histórico, mas fora dos indicadores
+        }
+        pingLogs.save(entry);
         monitor.setLastCheckedAt(Instant.now());
 
         if (result.up()) {
@@ -80,12 +84,15 @@ public class CheckRecorder {
             String cause = result.errorMessage() != null
                     ? result.errorMessage()
                     : "HTTP " + result.statusCode() + " (esperado " + monitor.getExpectedStatusCode() + ")";
-            Incident created = incidents.saveAndFlush(new Incident(monitorId, cause));
+            Incident incident = new Incident(monitorId, cause);
+            incident.claimFirstAttempt(Instant.now());
+            Incident created = incidents.saveAndFlush(incident);
             channels.enqueue(created.getId(), monitorId, NotificationService.EventKind.OPENED);
             return outcome(CheckOutcome.Kind.OPENED, monitor, created.getId(), cause);
         }
         if (becameUp && open.isPresent()) {
             open.get().resolve(Instant.now());
+            open.get().claimFirstAttempt(Instant.now());
             channels.enqueue(open.get().getId(), monitorId, NotificationService.EventKind.RESOLVED);
             return outcome(CheckOutcome.Kind.RESOLVED, monitor, open.get().getId(), null);
         }
