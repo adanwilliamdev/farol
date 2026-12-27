@@ -1,5 +1,7 @@
 package com.farol.api;
 
+import java.util.Map;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -81,6 +83,27 @@ public class MonitorController {
     public MonitorResponse maintenance(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
                                        @RequestParam int minutes) {
         return service.setMaintenance(CurrentUser.id(jwt), id, range("minutes", minutes, 0, 10080));
+    }
+
+    @PostMapping("/{id}/maintenance/schedule")
+    public MonitorResponse scheduleMaintenance(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+                                               @RequestParam Instant from, @RequestParam Instant until) {
+        return service.scheduleMaintenance(CurrentUser.id(jwt), id, from, until);
+    }
+
+    @PostMapping("/{id}/incidents/{incidentId}/ack")
+    public IncidentResponse acknowledge(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+                                        @PathVariable UUID incidentId) {
+        return service.acknowledge(CurrentUser.id(jwt), id, incidentId);
+    }
+
+    @GetMapping("/{id}/heartbeat")
+    public Map<String, String> heartbeat(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        String path = service.heartbeatPath(CurrentUser.id(jwt), id);
+        if (path == null) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Este monitor não é do tipo heartbeat");
+        }
+        return Map.of("path", path);
     }
 
     @DeleteMapping("/{id}")
