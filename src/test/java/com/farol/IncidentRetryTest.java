@@ -126,6 +126,7 @@ class IncidentRetryTest extends IntegrationTestBase {
         assertThat(resolved.isResolvedNotified()).isFalse();
 
         when(notifications.notify(any(), anyString(), anyString(), any(), any(), any())).thenReturn(true);
+        incidents.registerAttempt(resolved.getId(), Instant.now().minusSeconds(3600)); // passa o backoff
         notifier.retryPending();
 
         verify(notifications).notify(eq(EventKind.RESOLVED), eq(m.name()), eq("https://example.com"),
